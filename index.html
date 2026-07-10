@@ -120,9 +120,9 @@
             sarkor: { title: "Sarkor", icon: "fa-solid fa-user-tie", desc: "Ishchilar va bog'lanishlar tahlili", minRole: "viewer" },
             rop: { title: "ROP kunlik hisobot", icon: "fa-solid fa-chart-bar", desc: "Lidlar obrobotkasi va konversiya nazorati", minRole: "viewer" },
             davomat: { title: "Davomat", icon: "fa-solid fa-calendar-check", desc: "Ishchilar keldi-ketdi nazorati", minRole: "viewer" },
-            target: { title: "Target", icon: "fa-solid fa-bullseye", desc: "Filiallar kesimida reklama xarajatlari", minRole: "viewer" }, 
-            marketing: { title: "Marketing kunlik hisobot", icon: "fa-solid fa-magnifying-glass-chart", desc: "Umumiy marketing ko'rsatkichlari", minRole: "viewer" }, 
-            accounts: { title: "Hisob yaratish", icon: "fa-solid fa-user-gear", desc: "Tizim foydalanuvcijari va filiallar", minRole: "admin_only" }
+            target: { title: "Target", icon: "fa-solid fa-bullseye", desc: "Filiallar oylik kalendar xarajatlari", minRole: "viewer" }, 
+            marketing: { title: "Marketing kunlik hisobot", icon: "fa-solid fa-magnifying-glass-chart", desc: "Oylik marketing ko'rsatkichlari kalendari", minRole: "viewer" }, 
+            accounts: { title: "Hisob yaratish", icon: "fa-solid fa-user-gear", desc: "Tizim foydalanuvchilari va filiallar", minRole: "admin_only" }
         };
 
         // --- AUTHENTICATION ENGINE ---
@@ -269,11 +269,9 @@
         function renderCRMView() {
             db.ref('crm_settings').once('value', snapshot => {
                 let config = snapshot.val();
-                
                 if (!config || !config.stages) {
                     config = { pipeline: "Asosiy Voronka", stages: [...defaultVoronkas] };
                 }
-                
                 db.ref('crm_live_data').once('value', dataSnap => {
                     let counts = dataSnap.val() || {};
                     let totalCount = 0;
@@ -943,139 +941,385 @@
         }
 
         // ==========================================
-        // MODULE MODULE 5: TARGET ADS COSTS EXPENSES
+        // MODULE MODULE 5: TARGET ADS COSTS (CALENDAR)
         // ==========================================
         function renderTargetView() {
-            getFilials(filials => {
-                let todayStr = formatDate(new Date());
-                let isReadOnly = currentUser.role === 'viewer';
-                
-                let html = `
-                    <div class="bg-white p-6 border border-slate-100 rounded-3xl shadow-sm space-y-6">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-4">
-                            <div>
-                                <h3 class="font-bold text-slate-900 text-lg">Target Reklama Xarajatlari</h3>
-                                <p class="text-slate-500 text-xs mt-0.5">Filiallar bo'yicha kunlik reklama summasini kiritish ($ USD)</p>
-                            </div>
-                            <span class="px-3 py-1 bg-blue-50 text-blue-600 rounded-xl text-xs font-mono font-bold">${todayStr}</span>
+            let today = new Date();
+            let year = today.getFullYear(), month = today.getMonth();
+            let days = generateCalendarDays(year, month);
+            
+            let html = `
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="bg-white p-5 border border-slate-100 rounded-2xl shadow-sm space-y-4">
+                        <div class="flex items-center justify-between border-b pb-3">
+                            <h4 class="font-bold text-slate-800 text-sm">Target Kalendari</h4>
+                            <span class="text-xs font-bold px-2 py-0.5 bg-blue-50 text-blue-600 rounded uppercase font-mono">${today.toLocaleString('uz', {month:'long'})}</span>
                         </div>
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400 mb-1">
+                            <div>Du</div><div>Se</div><div>Ch</div><div>Pa</div><div>Ju</div><div>Sh</div><div>Ya</div>
+                        </div>
+                        <div class="grid grid-cols-7 gap-1">
+            `;
+
+            let pad = days[0].getDay() === 0 ? 6 : days[0].getDay() - 1;
+            for(let p=0; p<pad; p++) { html += `<div></div>`; }
+
+            days.forEach(d => {
+                let dateStr = formatDate(d);
+                html += `
+                    <button onclick="handleTargetDayClick('${dateStr}')" class="aspect-square p-1 rounded-lg border border-slate-100 flex flex-col justify-between items-center transition hover:border-blue-500 hover:bg-slate-50">
+                        <span class="text-xs font-bold text-slate-700">${d.getDate()}</span>
+                        <div id="badge-target-${dateStr}" class="w-1 h-1 rounded-full bg-slate-200"></div>
+                    </button>
+                `;
+                db.ref(`target_data/${dateStr}`).once('value', s => {
+                    const b = document.getElementById(`badge-target-${dateStr}`);
+                    if(b && s.exists()) b.className = "w-1 h-1 rounded-full bg-blue-500";
+                });
+            });
+
+            html += `
+                        </div>
+                        <button onclick="openTargetTotalRange()" class="w-full p-3 bg-slate-900 hover:bg-slate-950 text-white font-semibold text-sm rounded-xl transition flex items-center justify-between shadow mt-4">
+                            <span class="flex items-center"><i class="fa-solid fa-calculator mr-2 text-blue-400"></i> TARGET JAMI JAMLANMA</span>
+                            <i class="fa-solid fa-chevron-right text-xs text-slate-400"></i>
+                        </button>
+                    </div>
+                    <div id="target-interactive-panel" class="lg:col-span-2 bg-white border border-slate-100 rounded-2xl shadow-sm p-6 flex flex-col items-center justify-center text-slate-400">
+                        <i class="fa-solid fa-bullseye text-4xl text-slate-200 mb-2"></i>
+                        <p class="text-sm font-medium">Filial xarajatlarini ko'rish uchun kalendardan kunni tanlang</p>
+                    </div>
+                </div>
+            `;
+            document.getElementById('workspace').innerHTML = html;
+        }
+
+        function handleTargetDayClick(dateStr) {
+            const container = document.getElementById('target-interactive-panel');
+            container.innerHTML = `<div class="text-center py-4"><i class="fa-solid fa-spinner fa-spin text-blue-600"></i></div>`;
+            
+            getFilials(filials => {
+                let isReadOnly = currentUser.role === 'viewer';
+                let html = `
+                    <div class="w-full space-y-4 animate__animated animate__fadeIn">
+                        <div class="flex items-center justify-between border-b pb-2">
+                            <h4 class="font-bold text-slate-800 text-sm"><i class="fa-solid fa-calendar-day text-blue-500 mr-1"></i> Sana: ${dateStr}</h4>
+                            <span class="text-xs font-mono text-slate-400">${isReadOnly ? 'Faqat ko\'rish (Viewer)' : 'Tahrirlash rejim'}</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 `;
 
                 filials.forEach(f => {
                     html += `
-                        <div class="p-4 bg-slate-50 rounded-xl border border-slate-200/60 flex items-center justify-between">
-                            <div class="flex items-center space-x-3">
-                                <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center text-sm"><i class="fa-solid fa-building"></i></div>
-                                <span class="font-bold text-slate-800 text-sm">${f.name}</span>
-                            </div>
-                            <div class="flex items-center space-x-2">
-                                <input id="tg-cost-${f.id}" type="number" placeholder="0.00" ${isReadOnly?'disabled':''} class="w-24 px-2 py-1 bg-white border border-slate-200 rounded-lg text-sm text-right font-bold outline-none focus:ring-1 focus:ring-blue-500 text-blue-600">
-                                <span class="text-sm font-bold text-slate-400">$</span>
-                                ${!isReadOnly ? `
-                                    <button onclick="saveTargetCost('${f.id}')" class="p-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs transition shadow-sm"><i class="fa-solid fa-check"></i></button>
-                                ` : ''}
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200/60 flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-700">${f.name}</span>
+                            <div class="flex items-center space-x-1">
+                                <input id="tg-cost-${f.id}" type="number" placeholder="0" ${isReadOnly?'disabled':''} class="w-20 px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs text-right font-bold text-blue-600 outline-none">
+                                <span class="text-xs font-bold text-slate-400">$</span>
+                                ${!isReadOnly ? `<button onclick="saveTargetCostDirect('${dateStr}', '${f.id}')" class="p-1 bg-emerald-600 text-white rounded text-xs"><i class="fa-solid fa-check"></i></button>` : ''}
                             </div>
                         </div>
                     `;
-
-                    db.ref(`target_data/${todayStr}/${f.id}`).once('value', s => {
+                    db.ref(`target_data/${dateStr}/${f.id}`).once('value', s => {
                         let inp = document.getElementById(`tg-cost-${f.id}`);
                         if(inp && s.exists()) inp.value = s.val();
                     });
                 });
 
                 html += `</div></div>`;
-                document.getElementById('workspace').innerHTML = html;
+                container.innerHTML = html;
             });
         }
 
-        function saveTargetCost(filialId) {
-            let todayStr = formatDate(new Date());
+        function saveTargetCostDirect(dateStr, filialId) {
             let val = parseFloat(document.getElementById(`tg-cost-${filialId}`).value || 0);
-            db.ref(`target_data/${todayStr}/${filialId}`).set(val, () => showToast("Target xarajati yangilandi"));
+            db.ref(`target_data/${dateStr}/${filialId}`).set(val, () => {
+                showToast("Target xarajati saqlandi");
+                const b = document.getElementById(`badge-target-${dateStr}`);
+                if(b) b.className = "w-1 h-1 rounded-full bg-blue-500";
+            });
+        }
+
+        function openTargetTotalRange() {
+            document.getElementById('target-interactive-panel').innerHTML = `
+                <div class="w-full space-y-4 animate__animated animate__fadeIn">
+                    <h4 class="font-bold text-slate-900 text-sm flex items-center"><i class="fa-solid fa-chart-pie text-blue-600 mr-2"></i> Target Diapazonli Jamlama (Jami)</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-xl border">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Boshlanish sanasi</label>
+                            <input id="tg-range-start" type="date" class="w-full px-3 py-1.5 bg-white border rounded-lg text-xs outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Tugash sanasi</label>
+                            <input id="tg-range-end" type="date" class="w-full px-3 py-1.5 bg-white border rounded-lg text-xs outline-none">
+                        </div>
+                        <button onclick="calculateTargetRangeAggregate()" class="sm:col-span-2 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow">Hisoblash</button>
+                    </div>
+                    <div id="target-range-result"></div>
+                </div>
+            `;
+        }
+
+        function calculateTargetRangeAggregate() {
+            const start = document.getElementById('tg-range-start').value;
+            const end = document.getElementById('tg-range-end').value;
+            if(!start || !end) return;
+
+            const resDiv = document.getElementById('target-range-result');
+            resDiv.innerHTML = `<div class="text-center py-4"><i class="fa-solid fa-spinner fa-spin text-blue-600"></i></div>`;
+
+            db.ref('target_data').once('value', snapshot => {
+                let totalSum = 0;
+                let filialSums = {};
+                let data = snapshot.val() || {};
+
+                Object.keys(data).forEach(dStr => {
+                    if(dStr >= start && dStr <= end) {
+                        Object.keys(data[dStr]).forEach(fId => {
+                            let cost = parseFloat(data[dStr][fId] || 0);
+                            totalSum += cost;
+                            filialSums[fId] = (filialSums[fId] || 0) + cost;
+                        });
+                    }
+                });
+
+                getFilials(filials => {
+                    let rowsHtml = '';
+                    filials.forEach(f => {
+                        let sum = filialSums[f.id] || 0;
+                        rowsHtml += `
+                            <div class="flex justify-between items-center text-xs py-1.5 border-b border-white/10">
+                                <span class="text-slate-400">${f.name}:</span>
+                                <span class="font-bold text-white">$${sum.toFixed(2)}</span>
+                            </div>
+                        `;
+                    });
+
+                    resDiv.innerHTML = `
+                        <div class="p-5 bg-slate-900 text-white rounded-2xl shadow-xl space-y-4 animate__animated animate__zoomIn">
+                            <div class="text-center border-b border-white/10 pb-3">
+                                <p class="text-xs text-slate-400 uppercase tracking-wider">JAMI SARFLANGAN REKLAMA</p>
+                                <p class="text-3xl font-black text-blue-400 mt-1">$${totalSum.toFixed(2)}</p>
+                            </div>
+                            <div class="space-y-1">
+                                <p class="text-[11px] font-bold text-blue-300 uppercase tracking-wider mb-2">Filiallar kesimida:</p>
+                                ${rowsHtml}
+                            </div>
+                        </div>
+                    `;
+                });
+            });
         }
 
         // ==========================================
-        // MODULE MODULE 6: MARKETING DAILY REPORT
+        // MODULE MODULE 6: MARKETING DAILY REPORT (CALENDAR)
         // ==========================================
         function renderMarketingView() {
-            let todayStr = formatDate(new Date());
-            let isReadOnly = currentUser.role === 'viewer';
+            let today = new Date();
+            let year = today.getFullYear(), month = today.getMonth();
+            let days = generateCalendarDays(year, month);
             
-            db.ref(`marketing_data/${todayStr}`).once('value', snapshot => {
+            let html = `
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="bg-white p-5 border border-slate-100 rounded-2xl shadow-sm space-y-4">
+                        <div class="flex items-center justify-between border-b pb-3">
+                            <h4 class="font-bold text-slate-800 text-sm">Marketing Kalendari</h4>
+                            <span class="text-xs font-bold px-2 py-0.5 bg-emerald-50 text-emerald-600 rounded uppercase font-mono">${today.toLocaleString('uz', {month:'long'})}</span>
+                        </div>
+                        <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400 mb-1">
+                            <div>Du</div><div>Se</div><div>Ch</div><div>Pa</div><div>Ju</div><div>Sh</div><div>Ya</div>
+                        </div>
+                        <div class="grid grid-cols-7 gap-1">
+            `;
+
+            let pad = days[0].getDay() === 0 ? 6 : days[0].getDay() - 1;
+            for(let p=0; p<pad; p++) { html += `<div></div>`; }
+
+            days.forEach(d => {
+                let dateStr = formatDate(d);
+                html += `
+                    <button onclick="handleMarketingDayClick('${dateStr}')" class="aspect-square p-1 rounded-lg border border-slate-100 flex flex-col justify-between items-center transition hover:border-emerald-500 hover:bg-slate-50">
+                        <span class="text-xs font-bold text-slate-700">${d.getDate()}</span>
+                        <div id="badge-marketing-${dateStr}" class="w-1 h-1 rounded-full bg-slate-200"></div>
+                    </button>
+                `;
+                db.ref(`marketing_data/${dateStr}`).once('value', s => {
+                    const b = document.getElementById(`badge-marketing-${dateStr}`);
+                    if(b && s.exists()) b.className = "w-1 h-1 rounded-full bg-emerald-500";
+                });
+            });
+
+            html += `
+                        </div>
+                        <button onclick="openMarketingTotalRange()" class="w-full p-3 bg-slate-900 hover:bg-slate-950 text-white font-semibold text-sm rounded-xl transition flex items-center justify-between shadow mt-4">
+                            <span class="flex items-center"><i class="fa-solid fa-magnifying-glass-chart mr-2 text-emerald-400"></i> MARKETING GLOBAL ITOGI</span>
+                            <i class="fa-solid fa-chevron-right text-xs text-slate-400"></i>
+                        </button>
+                    </div>
+                    <div id="marketing-interactive-panel" class="lg:col-span-2 bg-white border border-slate-100 rounded-2xl shadow-sm p-6 flex flex-col items-center justify-center text-slate-400">
+                        <i class="fa-solid fa-square-poll-vertical text-4xl text-slate-200 mb-2"></i>
+                        <p class="text-sm font-medium">Kunlik marketing KPIsini ko'rish yoki kiritish uchun kalendardan kunni bosing</p>
+                    </div>
+                </div>
+            `;
+            document.getElementById('workspace').innerHTML = html;
+        }
+
+        function handleMarketingDayClick(dateStr) {
+            const container = document.getElementById('marketing-interactive-panel');
+            container.innerHTML = `<div class="text-center py-4"><i class="fa-solid fa-spinner fa-spin text-emerald-600"></i></div>`;
+
+            db.ref(`marketing_data/${dateStr}`).once('value', snapshot => {
                 let val = snapshot.val() || { leads: 0, cost: 0, views: 0, click: 0 };
+                let isReadOnly = currentUser.role === 'viewer';
                 let cpl = val.leads > 0 ? (val.cost / val.leads).toFixed(2) : 0;
                 let ctr = val.views > 0 ? ((val.click / val.views) * 100).toFixed(2) : 0;
 
-                let html = `
-                    <div class="max-w-3xl mx-auto bg-white p-6 border border-slate-100 rounded-3xl shadow-sm space-y-6 animate__animated animate__fadeIn">
-                        <div class="flex items-center justify-between border-b pb-4">
-                            <div>
-                                <h3 class="font-bold text-slate-900 text-lg">Marketing Kunlik Hisoboti</h3>
-                                <p class="text-slate-500 text-xs mt-0.5">Umumiy marketing ko'rsatkichlari va KPI hisoblash formasi</p>
-                            </div>
-                            <span class="px-3 py-1 bg-slate-100 text-slate-700 rounded-xl text-xs font-mono font-bold">${todayStr}</span>
+                container.innerHTML = `
+                    <div class="w-full space-y-4 animate__animated animate__fadeIn">
+                        <div class="flex items-center justify-between border-b pb-2">
+                            <h4 class="font-bold text-slate-800 text-sm"><i class="fa-solid fa-bullhorn text-emerald-500 mr-1"></i> Sana: ${dateStr}</h4>
+                            <span class="text-xs font-mono text-slate-400">${isReadOnly ? 'Faqat ko\'rish' : 'Kiritish huquqi faol'}</span>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Kop ko'rishlar soni (Impressions)</label>
-                                <input id="mk-views" type="number" oninput="recalcMarketingFormulas()" value="${val.views}" ${isReadOnly?'disabled':''} class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold outline-none">
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Impressions (Ko'rishlar)</label>
+                                <input id="mk-views" type="number" oninput="recalcMarketingFormulasDirect()" value="${val.views}" ${isReadOnly?'disabled':''} class="w-full px-3 py-1.5 bg-slate-50 border rounded-lg text-xs font-bold outline-none">
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Kliklar soni (Clicks)</label>
-                                <input id="mk-clicks" type="number" oninput="recalcMarketingFormulas()" value="${val.click}" ${isReadOnly?'disabled':''} class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold outline-none">
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Clicks (Kliklar)</label>
+                                <input id="mk-clicks" type="number" oninput="recalcMarketingFormulasDirect()" value="${val.click}" ${isReadOnly?'disabled':''} class="w-full px-3 py-1.5 bg-slate-50 border rounded-lg text-xs font-bold outline-none">
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Kelgan jami lidlar</label>
-                                <input id="mk-leads" type="number" oninput="recalcMarketingFormulas()" value="${val.leads}" ${isReadOnly?'disabled':''} class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-emerald-600 outline-none">
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Jami Lidlar</label>
+                                <input id="mk-leads" type="number" oninput="recalcMarketingFormulasDirect()" value="${val.leads}" ${isReadOnly?'disabled':''} class="w-full px-3 py-1.5 bg-slate-50 border rounded-lg text-xs font-bold text-emerald-600 outline-none">
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Sarflangan xarajat ($ USD)</label>
-                                <input id="mk-cost" type="number" oninput="recalcMarketingFormulas()" value="${val.cost}" ${isReadOnly?'disabled':''} class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-blue-600 outline-none">
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Xarajat ($ USD)</label>
+                                <input id="mk-cost" type="number" oninput="recalcMarketingFormulasDirect()" value="${val.cost}" ${isReadOnly?'disabled':''} class="w-full px-3 py-1.5 bg-slate-50 border rounded-lg text-xs font-bold text-blue-600 outline-none">
                             </div>
                         </div>
-                        <div class="grid grid-cols-2 gap-4 p-4 bg-slate-900 text-white rounded-2xl shadow-inner">
+                        <div class="grid grid-cols-2 gap-3 p-3 bg-slate-900 text-white rounded-xl">
                             <div class="text-center">
-                                <p class="text-xs text-slate-400">CTR (Kliklanuvchanlik)</p>
-                                <p class="text-xl font-black mt-1 text-amber-400" id="lbl-mk-ctr">${ctr}%</p>
+                                <p class="text-[10px] text-slate-400">CTR</p>
+                                <p id="lbl-mk-ctr" class="text-base font-black text-amber-400">${ctr}%</p>
                             </div>
                             <div class="text-center">
-                                <p class="text-xs text-slate-400">CPL (Lid narxi)</p>
-                                <p class="text-xl font-black mt-1 text-emerald-400" id="lbl-mk-cpl">$${cpl}</p>
+                                <p class="text-[10px] text-slate-400">CPL (Lid narxi)</p>
+                                <p id="lbl-mk-cpl" class="text-base font-black text-emerald-400">$${cpl}</p>
                             </div>
                         </div>
                         ${!isReadOnly ? `
-                            <button onclick="saveMarketingData()" class="w-full py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs font-bold rounded-xl shadow-lg transition">Marketing Ma'lumotlarini Tasdiqlash</button>
+                            <button onclick="saveMarketingDataDirect('${dateStr}')" class="w-full py-2 bg-emerald-600 text-white font-bold text-xs rounded-xl shadow">Saqlash</button>
                         ` : ''}
                     </div>
                 `;
-                document.getElementById('workspace').innerHTML = html;
             });
         }
 
-        function recalcMarketingFormulas() {
+        function recalcMarketingFormulasDirect() {
             let v = parseInt(document.getElementById('mk-views').value || 0);
             let cl = parseInt(document.getElementById('mk-clicks').value || 0);
             let l = parseInt(document.getElementById('mk-leads').value || 0);
             let c = parseFloat(document.getElementById('mk-cost').value || 0);
-
             let ctr = v > 0 ? ((cl / v) * 100).toFixed(2) : 0;
             let cpl = l > 0 ? (c / l).toFixed(2) : 0;
-
             document.getElementById('lbl-mk-ctr').innerText = ctr + "%";
             document.getElementById('lbl-mk-cpl').innerText = "$" + cpl;
         }
 
-        function saveMarketingData() {
-            let todayStr = formatDate(new Date());
+        function saveMarketingDataDirect(dateStr) {
             let data = {
                 views: parseInt(document.getElementById('mk-views').value || 0),
                 click: parseInt(document.getElementById('mk-clicks').value || 0),
                 leads: parseInt(document.getElementById('mk-leads').value || 0),
                 cost: parseFloat(document.getElementById('mk-cost').value || 0)
             };
-            db.ref(`marketing_data/${todayStr}`).set(data, () => showToast("Marketing KPIs yangilandi"));
+            db.ref(`marketing_data/${dateStr}`).set(data, () => {
+                showToast("Marketing KPIs saqlandi");
+                const b = document.getElementById(`badge-marketing-${dateStr}`);
+                if(b) b.className = "w-1 h-1 rounded-full bg-emerald-500";
+            });
+        }
+
+        function openMarketingTotalRange() {
+            document.getElementById('marketing-interactive-panel').innerHTML = `
+                <div class="w-full space-y-4 animate__animated animate__fadeIn">
+                    <h4 class="font-bold text-slate-900 text-sm flex items-center"><i class="fa-solid fa-chart-line text-emerald-600 mr-2"></i> Marketing Diapazonli Jamlama</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-xl border">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Start Sana</label>
+                            <input id="mk-range-start" type="date" class="w-full px-3 py-1.5 bg-white border rounded-lg text-xs outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">End Sana</label>
+                            <input id="mk-range-end" type="date" class="w-full px-3 py-1.5 bg-white border rounded-lg text-xs outline-none">
+                        </div>
+                        <button onclick="calculateMarketingRangeAggregate()" class="sm:col-span-2 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow">Global Jamlash</button>
+                    </div>
+                    <div id="marketing-range-result"></div>
+                </div>
+            `;
+        }
+
+        function calculateMarketingRangeAggregate() {
+            const start = document.getElementById('mk-range-start').value;
+            const end = document.getElementById('mk-range-end').value;
+            if(!start || !end) return;
+
+            const resDiv = document.getElementById('marketing-range-result');
+            resDiv.innerHTML = `<div class="text-center py-4"><i class="fa-solid fa-spinner fa-spin text-emerald-600"></i></div>`;
+
+            db.ref('marketing_data').once('value', snapshot => {
+                let st = { views: 0, click: 0, leads: 0, cost: 0 };
+                let data = snapshot.val() || {};
+
+                Object.keys(data).forEach(dStr => {
+                    if(dStr >= start && dStr <= end) {
+                        st.views += parseInt(data[dStr].views || 0);
+                        st.click += parseInt(data[dStr].click || 0);
+                        st.leads += parseInt(data[dStr].leads || 0);
+                        st.cost += parseFloat(data[dStr].cost || 0);
+                    }
+                });
+
+                let ctr = st.views > 0 ? ((st.click / st.views) * 100).toFixed(2) : 0;
+                let cpl = st.leads > 0 ? (st.cost / st.leads).toFixed(2) : 0;
+
+                resDiv.innerHTML = `
+                    <div class="p-5 bg-gradient-to-br from-slate-900 to-emerald-950 text-white rounded-2xl shadow-xl space-y-4 animate__animated animate__zoomIn">
+                        <h5 class="text-xs uppercase tracking-wider text-emerald-300 font-bold border-b border-white/10 pb-2">Tanlangan Davr Bo'yicha Yakuniy KPI</h5>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            <div class="bg-white/5 p-2 rounded-lg border border-white/5">
+                                <p class="text-[10px] text-slate-400">Jami Impressions</p>
+                                <p class="text-base font-black mt-0.5">${st.views}</p>
+                            </div>
+                            <div class="bg-white/5 p-2 rounded-lg border border-white/5">
+                                <p class="text-[10px] text-slate-400">Jami Kliklar</p>
+                                <p class="text-base font-black mt-0.5">${st.click}</p>
+                            </div>
+                            <div class="bg-white/5 p-2 rounded-lg border border-white/5">
+                                <p class="text-[10px] text-emerald-400">Jami Lidlar</p>
+                                <p class="text-base font-black mt-0.5 text-emerald-400">${st.leads}</p>
+                            </div>
+                            <div class="bg-white/5 p-2 rounded-lg border border-white/5">
+                                <p class="text-[10px] text-blue-400">Jami Xarajat</p>
+                                <p class="text-base font-black mt-0.5 text-blue-400">$${st.cost.toFixed(2)}</p>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4 pt-2 border-t border-white/10">
+                            <div class="text-center bg-white/5 p-2 rounded-xl">
+                                <p class="text-[10px] text-slate-400">O'rtacha CTR</p>
+                                <p class="text-xl font-black text-amber-400 mt-0.5">${ctr}%</p>
+                            </div>
+                            <div class="text-center bg-white/5 p-2 rounded-xl">
+                                <p class="text-[10px] text-slate-400">O'rtacha CPL (Lid narxi)</p>
+                                <p class="text-xl font-black text-emerald-400 mt-0.5">$${cpl}</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
         }
 
         // ==========================================
