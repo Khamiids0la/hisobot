@@ -1,0 +1,1377 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hisobotchi - Business Intelligence System</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css">
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <style>
+        .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: #f1f1f1; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .sidebar-item { transition: all 0.3s ease; }
+        .glass-card { background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(10px); }
+    </style>
+</head>
+<body class="bg-slate-50 font-sans text-slate-800 antialiased custom-scroll">
+
+    <div id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900 px-4">
+        <div class="w-full max-w-md p-8 bg-white rounded-2xl shadow-2xl animate__animated animate__fadeInDown">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-16 h-16 bg-blue-600 text-white rounded-2xl shadow-lg shadow-blue-500/30 mb-4">
+                    <i class="fa-solid fa-chart-line text-2xl"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-slate-900">Tizimga Kirish</h1>
+                <p class="text-slate-500 text-sm mt-1">Hisobotchi paneliga xush kelibsiz</p>
+            </div>
+            <form id="login-form" onsubmit="handleLogin(event)" class="space-y-5">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Login</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400"><i class="fa-solid fa-user"></i></span>
+                        <input type="text" id="login-username" required class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Parol</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400"><i class="fa-solid fa-lock"></i></span>
+                        <input type="password" id="login-password" required class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
+                    </div>
+                </div>
+                <div id="login-error" class="text-rose-500 text-sm hidden animate__animated animate__headShake"><i class="fa-solid fa-circle-exclamation mr-1"></i> Login yoki parol xato!</div>
+                <button type="submit" class="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold rounded-xl shadow-lg shadow-blue-500/20 transform hover:-translate-y-0.5 transition-all">Tizimga kirish</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="main-app" class="hidden min-h-screen flex flex-col md:flex-row">
+        <aside class="w-full md:w-64 bg-slate-900 text-slate-300 flex flex-col border-r border-slate-800">
+            <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <span class="p-2 bg-blue-600 rounded-xl text-white text-sm shadow-md shadow-blue-500/20"><i class="fa-solid fa-layer-group"></i></span>
+                    <span class="font-bold text-white tracking-wide">HISOBOTCHI</span>
+                </div>
+                <span class="text-xs px-2 py-1 bg-slate-800 text-slate-400 rounded-md font-mono" id="user-role-badge">Admin</span>
+            </div>
+            
+            <nav class="flex-1 p-4 space-y-1.5 overflow-y-auto custom-scroll" id="sidebar-menu">
+                </nav>
+
+            <div class="p-4 border-t border-slate-800 bg-slate-950/40 flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="w-9 h-9 rounded-full bg-blue-500/10 flex items-center justify-center text-blue-400 font-bold" id="avatar-letters">KM</div>
+                    <div>
+                        <p class="text-sm font-semibold text-white truncate max-w-[110px]" id="current-user-display">Khamid</p>
+                        <p class="text-xs text-slate-500 uppercase font-mono" id="current-role-display">Admin</p>
+                    </div>
+                </div>
+                <button onclick="logout()" class="p-2 text-slate-500 hover:text-rose-400 rounded-lg hover:bg-rose-500/10 transition-all" title="Chiqish">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                </button>
+            </div>
+        </aside>
+
+        <main class="flex-1 p-6 md:p-8 overflow-y-auto custom-scroll max-h-screen">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+                <div>
+                    <h2 class="text-2xl font-bold text-slate-900" id="section-title">Bosh sahifa</h2>
+                    <p class="text-slate-500 text-sm" id="section-desc">Tizim bo'limini tanlang</p>
+                </div>
+                <div class="flex items-center space-x-3 bg-white px-4 py-2 rounded-xl shadow-sm border border-slate-100">
+                    <i class="fa-regular fa-calendar text-blue-500"></i>
+                    <span class="text-sm font-medium text-slate-600" id="current-date-str">10-Iyul, 2026</span>
+                </div>
+            </div>
+
+            <div id="workspace" class="animate__animated animate__fadeIn">
+                </div>
+        </main>
+    </div>
+
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 space-y-2"></div>
+
+    <script>
+        // --- INITIALIZE FIREBASE ---
+        const firebaseConfig = {
+            databaseURL: "https://hohohoho-11ca9-default-rtdb.firebaseio.com/"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // --- GLOBAL APP STATE ---
+        let currentUser = null;
+        let activeSection = 'crm';
+
+        // Static Default Configurations
+        const defaultVoronkas = [
+            "1.yangi lid", "2.otkazib yuborilgan qongiroq", "3.boglanib bolmadi", 
+            "4.qayta aloqa", "5.offisga chaqirildi", "6.offisga keldi", 
+            "7.keldi sotib olmadi", "8.sifatli lid", "9.sifatsiz lid"
+        ];
+
+        // --- DYNAMIC MODULE DEFINTIONS ---
+        const modules = {
+            crm: { title: "CRM Live", icon: "fa-solid fa-headset", desc: "Jonli voronkalar va lirlar statistikasi", minRole: "viewer" },
+            sarkor: { title: "Sarkor", icon: "fa-solid fa-user-tie", desc: "Ishchilar va bog'lanishlar tahlili", minRole: "viewer" },
+            rop: { title: "ROP kunlik hisobot", icon: "fa-solid fa-chart-bar", desc: "Lidlar obrobotkasi va konversiya nazorati", minRole: "viewer" },
+            davomat: { title: "Davomat", icon: "fa-solid fa-calendar-check", desc: "Ishchilar keldi-ketdi nazorati", minRole: "viewer" },
+            target: { title: "Target", icon: "fa-solid fa-bullseye", desc: "Filiallar kesimida reklama xarajatlari", minRole: "admin" }, // workers block
+            marketing: { title: "Marketing kunlik hisobot", icon: "fa-solid fa-magnifying-glass-chart", desc: "Umumiy marketing ko'rsatkichlari", minRole: "admin" }, // workers block
+            accounts: { title: "Hisob yaratish", icon: "fa-solid fa-user-gear", desc: "Tizim foydalanuvchilari va filiallar", minRole: "admin_only" }
+        };
+
+        // --- AUTHENTICATION ENGINE ---
+        function handleLogin(e) {
+            e.preventDefault();
+            const u = document.getElementById('login-username').value.trim();
+            const p = document.getElementById('login-password').value.trim();
+            const err = document.getElementById('login-error');
+
+            if(u === 'khamiid' && p === '2236') {
+                currentUser = { username: 'khamiid', role: 'admin' };
+                initSession();
+            } else {
+                // Check Firebase custom accounts
+                db.ref('users').once('value', snapshot => {
+                    let found = false;
+                    snapshot.forEach(child => {
+                        const user = child.val();
+                        if(user.username === u && user.password === p) {
+                            currentUser = { username: u, role: user.role, id: child.key, filial: user.filial || '' };
+                            found = true;
+                        }
+                    });
+                    if(found) { initSession(); } else { err.classList.remove('hidden'); }
+                });
+            }
+        }
+
+        function initSession() {
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('main-app').classList.remove('hidden');
+            
+            document.getElementById('current-user-display').innerText = currentUser.username;
+            document.getElementById('current-role-display').innerText = currentUser.role;
+            document.getElementById('avatar-letters').innerText = currentUser.username.substring(0,2).toUpperCase();
+            document.getElementById('user-role-badge').innerText = currentUser.role.toUpperCase();
+
+            // Setup navigation sidebar based on permissions
+            renderSidebar();
+            navigate(activeSection);
+        }
+
+        function logout() {
+            currentUser = null;
+            document.getElementById('main-app').classList.add('hidden');
+            document.getElementById('login-screen').classList.remove('hidden');
+            document.getElementById('login-form').reset();
+            document.getElementById('login-error').classList.add('hidden');
+        }
+
+        function hasAccess(moduleKey) {
+            if(!currentUser) return false;
+            if(currentUser.role === 'admin') return true;
+            
+            const req = modules[moduleKey].minRole;
+            if(req === 'admin_only') return false;
+            if(currentUser.role === 'viewer') return req === 'viewer';
+            if(currentUser.role === 'worker') return req === 'viewer' || req === 'worker';
+            return false;
+        }
+
+        // --- TOAST NOTIFICATION ---
+        function showToast(msg, type='success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `p-4 rounded-xl text-white shadow-xl animate__animated animate__fadeInUp flex items-center space-x-2 ${type==='success'?'bg-emerald-600':'bg-rose-600'}`;
+            toast.innerHTML = `<i class="${type==='success'?'fa-solid fa-circle-check':'fa-solid fa-circle-xmark'}"></i> <span class="text-sm font-medium">${msg}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.replace('animate__fadeInUp', 'animate__fadeOutDown');
+                setTimeout(() => toast.remove(), 500);
+            }, 3000);
+        }
+
+        // --- CORE NAVIGATION ---
+        function renderSidebar() {
+            const menu = document.getElementById('sidebar-menu');
+            menu.innerHTML = '';
+            Object.keys(modules).forEach(key => {
+                if(hasAccess(key)) {
+                    const mod = modules[key];
+                    const activeClass = activeSection === key ? 'bg-blue-600 text-white font-medium shadow-md shadow-blue-600/10' : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200';
+                    menu.innerHTML += `
+                        <button onclick="navigate('${key}')" class="sidebar-item w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm ${activeClass}">
+                            <i class="${mod.icon} w-5 text-center"></i>
+                            <span>${mod.title}</span>
+                        </button>
+                    `;
+                }
+            });
+        }
+
+        function navigate(sectionKey) {
+            activeSection = sectionKey;
+            renderSidebar();
+            
+            const mod = modules[sectionKey];
+            document.getElementById('section-title').innerText = mod.title;
+            document.getElementById('section-desc').innerText = mod.desc;
+
+            // Load specific view component
+            const workspace = document.getElementById('workspace');
+            workspace.innerHTML = `<div class="flex items-center justify-center p-20"><i class="fa-solid fa-spinner fa-spin text-3xl text-blue-600"></i></div>`;
+            
+            switch(sectionKey) {
+                case 'crm': renderCRMView(); break;
+                case 'sarkor': renderSarkorView(); break;
+                case 'rop': renderROPView(); break;
+                case 'davomat': renderDavomatView(); break;
+                case 'target': renderTargetView(); break;
+                case 'marketing': renderMarketingView(); break;
+                case 'accounts': renderAccountsView(); break;
+            }
+        }
+
+        // --- HELPER UTILS FOR DATA ENGINE ---
+        function getWorkers(callback) {
+            db.ref('users').once('value', snapshot => {
+                let list = [];
+                snapshot.forEach(c => { if(c.val().role === 'worker') list.push({id: c.key, ...c.val()}); });
+                callback(list);
+            });
+        }
+        function getFilials(callback) {
+            db.ref('filials').once('value', snapshot => {
+                let list = [];
+                snapshot.forEach(c => { list.push({id: c.key, ...c.val()}); });
+                callback(list);
+            });
+        }
+        function generateCalendarDays(year, month) {
+            let date = new Date(year, month, 1);
+            let days = [];
+            while (date.getMonth() === month) {
+                days.push(new Date(date));
+                date.setDate(date.getDate() + 1);
+            }
+            return days;
+        }
+        function formatDate(d) {
+            let month = '' + (d.getMonth() + 1), day = '' + d.getDate(), year = d.getFullYear();
+            if (month.length < 2) month = '0' + month;
+            if (day.length < 2) day = '0' + day;
+            return [year, month, day].join('-');
+        }
+
+        // ==========================================
+        // MODULE MODULE 1: CRM LIVE MODULE
+        // ==========================================
+        function renderCRMView() {
+            db.ref('crm_settings').once('value', snapshot => {
+                let config = snapshot.val() || { pipeline: "Asosiy Voronka", stages: defaultVoronkas };
+                
+                // Fetch dynamic operational counts 
+                db.ref('crm_live_data').once('value', dataSnap => {
+                    let counts = dataSnap.val() || {};
+                    let totalCount = 0;
+                    
+                    let html = ``;
+                    
+                    // Admin settings actions block
+                    if(currentUser.role === 'admin') {
+                        html += `
+                            <div class="mb-6 p-4 bg-white border border-slate-100 rounded-2xl shadow-sm flex flex-wrap gap-3 items-center justify-between">
+                                <div class="flex items-center space-x-2">
+                                    <span class="text-sm font-semibold text-slate-700">Voronka:</span>
+                                    <input id="crm-pipeline-name" type="text" value="${config.pipeline}" class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium focus:ring-1 focus:ring-blue-500 outline-none">
+                                </div>
+                                <div class="flex gap-2">
+                                    <button onclick="saveCrmPipelineName()" class="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold shadow hover:bg-blue-700 transition">Sahnani saqlash</button>
+                                    <button onclick="addNewCrmStagePrompt()" class="px-4 py-2 bg-slate-800 text-white rounded-xl text-xs font-semibold shadow hover:bg-slate-900 transition"><i class="fa-solid fa-plus mr-1"></i> Bosqich qo'shish</button>
+                                </div>
+                            </div>
+                        `;
+                    }
+
+                    // Compute total volume
+                    config.stages.forEach((s, idx) => { totalCount += parseInt(counts[idx] || 0); });
+
+                    html += `
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                            <div class="md:col-span-3 p-6 bg-gradient-to-br from-blue-600 to-indigo-700 text-white rounded-3xl shadow-xl flex items-center justify-between">
+                                <div>
+                                    <p class="text-blue-100 uppercase tracking-wider text-xs font-semibold">${config.pipeline}</p>
+                                    <h3 class="text-3xl font-black mt-1">JAMI UMUMIY JAMLANMA</h3>
+                                </div>
+                                <div class="text-4xl font-black bg-white/10 px-6 py-3 rounded-2xl border border-white/10 animate__animated animate__pulse animate__infinite">${totalCount} <span class="text-xs block text-center font-normal text-blue-200">Lidlar</span></div>
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    `;
+
+                    config.stages.forEach((stage, idx) => {
+                        let currentVal = counts[idx] || 0;
+                        html += `
+                            <div class="p-5 bg-white border border-slate-100 rounded-2xl shadow-sm flex flex-col justify-between hover:shadow-md transition duration-300">
+                                <div class="flex items-start justify-between">
+                                    <div class="flex items-center space-x-3">
+                                        <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center text-xs font-bold font-mono">${idx+1}</div>
+                                        <h4 class="font-bold text-slate-800 text-sm tracking-tight">${stage}</h4>
+                                    </div>
+                                    ${currentUser.role === 'admin' ? `
+                                        <div class="flex space-x-1">
+                                            <button onclick="editCrmStagePrompt(${idx}, '${stage}')" class="p-1 text-slate-400 hover:text-blue-500 text-xs"><i class="fa-solid fa-pen"></i></button>
+                                            <button onclick="deleteCrmStage(${idx})" class="p-1 text-slate-400 hover:text-rose-500 text-xs"><i class="fa-solid fa-trash-can"></i></button>
+                                        </div>
+                                    ` : ''}
+                                </div>
+                                <div class="mt-4 flex items-baseline justify-between">
+                                    <span class="text-xs text-slate-400">Joriy miqdor</span>
+                                    <div class="flex items-center space-x-2">
+                                        ${currentUser.role === 'admin' ? `
+                                            <input type="number" value="${currentVal}" onchange="updateCrmData(${idx}, this.value)" class="w-16 text-right font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded px-1.5 py-0.5 text-sm">
+                                        ` : `<span class="text-xl font-black text-slate-900">${currentVal}</span>`}
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    });
+
+                    html += `</div>`;
+                    document.getElementById('workspace').innerHTML = html;
+                });
+            });
+        }
+
+        // CRM State Mutation Handlers
+        function saveCrmPipelineName() {
+            const name = document.getElementById('crm-pipeline-name').value;
+            db.ref('crm_settings/pipeline').set(name, () => { showToast("Voronka nomi o'zgartirildi"); navigate('crm'); });
+        }
+        function addNewCrmStagePrompt() {
+            const name = prompt("Yangi voronka bosqichi nomini kiriting:");
+            if(!name) return;
+            db.ref('crm_settings').once('value', snap => {
+                let config = snap.val() || { pipeline: "Asosiy Voronka", stages: defaultVoronkas };
+                config.stages.push(name);
+                db.ref('crm_settings').set(config, () => { showToast("Yangi bosqich qo'shildi"); navigate('crm'); });
+            });
+        }
+        function editCrmStagePrompt(idx, oldName) {
+            const name = prompt("Bosqich nomini tahrirlash:", oldName);
+            if(!name) return;
+            db.ref(`crm_settings/stages/${idx}`).set(name, () => { showToast("Tahrirlandi"); navigate('crm'); });
+        }
+        function deleteCrmStage(idx) {
+            if(!confirm("Ushbu bosqichni o'chirishni tasdiqlaysizmi?")) return;
+            db.ref('crm_settings').once('value', snap => {
+                let config = snap.val();
+                config.stages.splice(idx, 1);
+                db.ref('crm_settings').set(config, () => {
+                    db.ref(`crm_live_data/${idx}`).remove();
+                    showToast("Bosqich o'chirildi", "error");
+                    navigate('crm');
+                });
+            });
+        }
+        function updateCrmData(idx, val) {
+            db.ref(`crm_live_data/${idx}`).set(parseInt(val || 0), () => showToast("Miqdor yangilandi"));
+        }
+
+        // ==========================================
+        // MODULE MODULE 2: SARKOR CALL CENTER KPI
+        // ==========================================
+        function renderSarkorView() {
+            getWorkers(workers => {
+                let html = ``;
+                
+                // If user is worker, filter down list exclusively to themselves
+                if(currentUser.role === 'worker') {
+                    workers = workers.filter(w => w.username === currentUser.username);
+                }
+
+                html += `
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="bg-white p-5 border border-slate-100 rounded-2xl shadow-sm space-y-4">
+                            <h3 class="font-bold text-slate-800 text-base border-b pb-2 flex items-center justify-between">
+                                <span>Ishchilar Ro'yxati</span>
+                                <span class="text-xs px-2 py-0.5 bg-slate-100 text-slate-500 rounded-full font-mono">${workers.length}</span>
+                            </h3>
+                            <div class="space-y-2 max-h-[400px] overflow-y-auto custom-scroll pr-1">
+                `;
+
+                workers.forEach(w => {
+                    html += `
+                        <button onclick="openSarkorCalendar('${w.id}', '${w.username}')" class="w-full text-left p-3 rounded-xl border border-slate-100 hover:border-blue-500 hover:bg-blue-50/20 flex items-center space-x-3 transition group">
+                            <div class="w-8 h-8 rounded-full bg-slate-100 group-hover:bg-blue-100 group-hover:text-blue-600 flex items-center justify-center font-bold text-xs text-slate-600">${w.username.substring(0,2).toUpperCase()}</div>
+                            <span class="text-sm font-semibold text-slate-700">${w.username}</span>
+                        </button>
+                    `;
+                });
+
+                html += `
+                            </div>
+                            <button onclick="openSarkorTotalCalendar()" class="w-full p-3 bg-slate-900 hover:bg-slate-950 text-white font-semibold text-sm rounded-xl transition flex items-center justify-between shadow shadow-slate-900/10 mt-4">
+                                <span class="flex items-center"><i class="fa-solid fa-sigma mr-2 text-slate-400"></i> JAMI STATISTIKA</span>
+                                <i class="fa-solid fa-chevron-right text-xs text-slate-400"></i>
+                            </button>
+                        </div>
+
+                        <div id="sarkor-interactive-panel" class="lg:col-span-2 min-h-[300px] bg-white border border-slate-100 rounded-2xl shadow-sm p-6 flex flex-col items-center justify-center text-slate-400">
+                            <i class="fa-solid fa-calendar-days text-4xl text-slate-200 mb-2 animate__animated animate__bounce"></i>
+                            <p class="text-sm font-medium">Kalendarni ochish uchun chapdan ishchini yoki jamini bosing</p>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('workspace').innerHTML = html;
+            });
+        }
+
+        function openSarkorCalendar(workerId, username) {
+            let today = new Date();
+            let year = today.getFullYear(), month = today.getMonth();
+            let days = generateCalendarDays(year, month);
+            
+            let html = `
+                <div class="animate__animated animate__fadeIn w-full">
+                    <div class="flex items-center justify-between border-b pb-3 mb-4">
+                        <div>
+                            <h4 class="font-bold text-slate-800 text-base">${username} <span class="text-xs text-slate-400 font-normal">Sarkor Shaxsiy Kalendari</span></h4>
+                            <p class="text-xs text-blue-600 mt-0.5 font-medium">Kiritish yoki ko'rish uchun kun ustiga bosing</p>
+                        </div>
+                        <span class="text-xs font-bold px-2 py-1 bg-blue-50 text-blue-600 rounded-md uppercase font-mono">${new Date().toLocaleString('uz', {month:'long'})}</span>
+                    </div>
+                    <div class="grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-slate-400 mb-2">
+                        <div>Dush</div><div>Sesh</div><div>Chor</div><div>Pay</div><div>Jum</div><div>Shan</div><div>Yak</div>
+                    </div>
+                    <div class="grid grid-cols-7 gap-1.5">
+            `;
+
+            // Offset alignment tracking
+            let pad = days[0].getDay() === 0 ? 6 : days[0].getDay() - 1;
+            for(let p=0; p<pad; p++) { html += `<div></div>`; }
+
+            days.forEach(d => {
+                let dateStr = formatDate(d);
+                let isToday = formatDate(new Date()) === dateStr;
+                html += `
+                    <button onclick="handleSarkorDayClick('${workerId}', '${username}', '${dateStr}')" class="aspect-square p-1 rounded-xl border border-slate-100 flex flex-col justify-between items-center transition hover:border-blue-500 hover:bg-slate-50 ${isToday?'bg-blue-50/50 border-blue-400':''}">
+                        <span class="text-xs font-bold ${isToday?'text-blue-600':'text-slate-700'}">${d.getDate()}</span>
+                        <div id="badge-sarkor-${workerId}-${dateStr}" class="w-1.5 h-1.5 rounded-full bg-slate-200"></div>
+                    </button>
+                `;
+                // Lazy indicator rendering
+                db.ref(`sarkor_data/${workerId}/${dateStr}`).once('value', s => {
+                    const b = document.getElementById(`badge-sarkor-${workerId}-${dateStr}`);
+                    if(b && s.exists()) b.className = "w-1.5 h-1.5 rounded-full bg-emerald-500 animate__animated animate__flash";
+                });
+            });
+
+            html += `</div><div id="sarkor-day-inspector" class="mt-6"></div></div>`;
+            document.getElementById('sarkor-interactive-panel').innerHTML = html;
+        }
+
+        function handleSarkorDayClick(workerId, username, dateStr) {
+            const container = document.getElementById('sarkor-day-inspector');
+            container.innerHTML = `<div class="text-center py-4 text-xs"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Yuklanmoqda...</div>`;
+
+            db.ref(`sarkor_data/${workerId}/${dateStr}`).once('value', snapshot => {
+                let val = snapshot.val() || { attempts: 0, successes: 0, duration: "00:00" };
+                let isReadOnly = currentUser.role === 'viewer';
+                
+                container.innerHTML = `
+                    <div class="p-4 bg-slate-50 rounded-xl border border-slate-200/60 animate__animated animate__fadeInUp">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-bold text-slate-600"><i class="fa-solid fa-calendar text-blue-500 mr-1"></i> Sana: ${dateStr}</span>
+                            <span class="text-xs font-medium text-slate-500">Operatori: ${username}</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Urinishlar soni</label>
+                                <input id="sk-attempts" type="number" value="${val.attempts}" ${isReadOnly?'disabled':''} class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm focus:ring-1 focus:ring-blue-500 outline-none font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Muvaffaqiyatli aloqa</label>
+                                <input id="sk-successes" type="number" value="${val.successes}" ${isReadOnly?'disabled':''} class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm focus:ring-1 focus:ring-blue-500 outline-none font-bold text-emerald-600">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Davomiyligi (Soat:Daqiqa)</label>
+                                <input id="sk-duration" type="text" placeholder="01:30" value="${val.duration}" ${isReadOnly?'disabled':''} class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm focus:ring-1 focus:ring-blue-500 outline-none font-mono">
+                            </div>
+                        </div>
+                        ${!isReadOnly ? `
+                            <button onclick="saveSarkorDayData('${workerId}', '${dateStr}')" class="mt-4 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow transition">Ma'lumotni Saqlash</button>
+                        `:''}
+                    </div>
+                `;
+            });
+        }
+
+        function saveSarkorDayData(workerId, dateStr) {
+            let data = {
+                attempts: parseInt(document.getElementById('sk-attempts').value || 0),
+                successes: parseInt(document.getElementById('sk-successes').value || 0),
+                duration: document.getElementById('sk-duration').value.trim() || "00:00"
+            };
+            db.ref(`sarkor_data/${workerId}/${dateStr}`).set(data, () => {
+                showToast("Sarkor ma'lumotlari saqlandi");
+                const b = document.getElementById(`badge-sarkor-${workerId}-${dateStr}`);
+                if(b) b.className = "w-1.5 h-1.5 rounded-full bg-emerald-500";
+            });
+        }
+
+        function openSarkorTotalCalendar() {
+            let html = `
+                <div class="animate__animated animate__fadeIn w-full space-y-4">
+                    <h4 class="font-bold text-slate-900 text-base flex items-center"><i class="fa-solid fa-clock-rotate-left text-indigo-500 mr-2"></i> Start-to-End Diapazonli Jamlama</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200/60">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Boshlanish sanasi</label>
+                            <input id="sk-range-start" type="date" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Tugash sanasi</label>
+                            <input id="sk-range-end" type="date" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm outline-none">
+                        </div>
+                        <button onclick="calculateSarkorRangeAggregate()" class="sm:col-span-2 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow transition">Hisoblash (Animatsiya)</button>
+                    </div>
+                    <div id="sarkor-range-result" class="mt-4"></div>
+                </div>
+            `;
+            document.getElementById('sarkor-interactive-panel').innerHTML = html;
+        }
+
+        function calculateSarkorRangeAggregate() {
+            const start = document.getElementById('sk-range-start').value;
+            const end = document.getElementById('sk-range-end').value;
+            if(!start || !end) { alert("Sanalarni to'liq tanlang"); return; }
+
+            const resDiv = document.getElementById('sarkor-range-result');
+            resDiv.innerHTML = `<div class="text-center py-4"><i class="fa-solid fa-spinner fa-spin text-xl text-indigo-500"></i></div>`;
+
+            db.ref('sarkor_data').once('value', snapshot => {
+                let totalAttempts = 0, totalSuccess = 0;
+                let rawData = snapshot.val() || {};
+
+                // Filter constraints based on user mapping rules
+                let targetNodes = Object.keys(rawData);
+                if(currentUser.role === 'worker') {
+                    // Workers only see themselves
+                    getWorkers(wList => {
+                        let self = wList.find(x => x.username === currentUser.username);
+                        if(self) process([self.id]);
+                    });
+                } else {
+                    process(targetNodes);
+                }
+
+                function process(nodes) {
+                    nodes.forEach(wId => {
+                        let datesObj = rawData[wId] || {};
+                        Object.keys(datesObj).forEach(dStr => {
+                            if(dStr >= start && dStr <= end) {
+                                totalAttempts += parseInt(datesObj[dStr].attempts || 0);
+                                totalSuccess += parseInt(datesObj[dStr].successes || 0);
+                            }
+                        });
+                    });
+
+                    resDiv.innerHTML = `
+                        <div class="p-5 bg-gradient-to-br from-slate-900 to-indigo-950 text-white rounded-2xl shadow-xl animate__animated animate__zoomIn">
+                            <h5 class="text-xs uppercase tracking-widest text-indigo-300 font-bold mb-3">Diapazon natijalari</h5>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="bg-white/5 p-3 rounded-xl border border-white/10">
+                                    <p class="text-xs text-slate-400">Jami urinishlar</p>
+                                    <p class="text-2xl font-black mt-1">${totalAttempts}</p>
+                                </div>
+                                <div class="bg-white/5 p-3 rounded-xl border border-white/10">
+                                    <p class="text-xs text-slate-400">Muvaffaqiyatli ulanish</p>
+                                    <p class="text-2xl font-black mt-1 text-emerald-400">${totalSuccess}</p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+        }
+
+        // ==========================================
+        // MODULE MODULE 3: ROP DAILY PERFORMANCE REPORT
+        // ==========================================
+        function renderROPView() {
+            getWorkers(workers => {
+                let html = ``;
+                if(currentUser.role === 'worker') {
+                    workers = workers.filter(w => w.username === currentUser.username);
+                }
+
+                html += `
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="bg-white p-5 border border-slate-100 rounded-2xl shadow-sm space-y-4">
+                            <h3 class="font-bold text-slate-800 text-base border-b pb-2">Xodimlar (ROP Tizimi)</h3>
+                            <div class="space-y-2 max-h-[400px] overflow-y-auto custom-scroll">
+                `;
+
+                workers.forEach(w => {
+                    html += `
+                        <button onclick="openROPIndividualCalendar('${w.id}', '${w.username}')" class="w-full text-left p-3 rounded-xl border border-slate-100 hover:border-violet-500 hover:bg-violet-50/20 flex items-center space-x-3 transition group">
+                            <div class="w-8 h-8 rounded-full bg-slate-100 group-hover:bg-violet-100 group-hover:text-violet-600 flex items-center justify-center font-bold text-xs text-slate-600">${w.username.substring(0,2).toUpperCase()}</div>
+                            <span class="text-sm font-semibold text-slate-700">${w.username}</span>
+                        </button>
+                    `;
+                });
+
+                html += `
+                            </div>
+                            <button onclick="openROPAggregatesCalendar()" class="w-full p-3 bg-violet-600 hover:bg-violet-700 text-white font-semibold text-sm rounded-xl transition flex items-center justify-between shadow shadow-violet-600/10 mt-4">
+                                <span class="flex items-center"><i class="fa-solid fa-chart-pie mr-2"></i> ITOGI (DIAPAZON JAMLANMA)</span>
+                                <i class="fa-solid fa-chevron-right text-xs text-violet-200"></i>
+                            </button>
+                        </div>
+                        <div id="rop-interactive-panel" class="lg:col-span-2 min-h-[300px] bg-white border border-slate-100 rounded-2xl shadow-sm p-6 flex flex-col items-center justify-center text-slate-400">
+                            <i class="fa-solid fa-chart-line text-4xl text-slate-200 mb-2 animate__animated animate__pulse"></i>
+                            <p class="text-sm font-medium">Lidlar qayta ishlanishi va konversiyalarni kiritish uchun xodimni tanlang</p>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('workspace').innerHTML = html;
+            });
+        }
+
+        function openROPIndividualCalendar(workerId, username) {
+            let today = new Date();
+            let year = today.getFullYear(), month = today.getMonth();
+            let days = generateCalendarDays(year, month);
+            
+            let html = `
+                <div class="animate__animated animate__fadeIn w-full">
+                    <div class="flex items-center justify-between border-b pb-3 mb-4">
+                        <h4 class="font-bold text-slate-800 text-base">${username} <span class="text-xs text-slate-400 font-normal">Kunlik ROP Hisoboti</span></h4>
+                        <span class="text-xs font-bold px-2 py-1 bg-violet-50 text-violet-600 rounded-md uppercase font-mono">${new Date().toLocaleString('uz', {month:'long'})}</span>
+                    </div>
+                    <div class="grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-slate-400 mb-2">
+                        <div>Dush</div><div>Sesh</div><div>Chor</div><div>Pay</div><div>Jum</div><div>Shan</div><div>Yak</div>
+                    </div>
+                    <div class="grid grid-cols-7 gap-1.5">
+            `;
+
+            let pad = days[0].getDay() === 0 ? 6 : days[0].getDay() - 1;
+            for(let p=0; p<pad; p++) { html += `<div></div>`; }
+
+            days.forEach(d => {
+                let dateStr = formatDate(d);
+                html += `
+                    <button onclick="handleROPDayClick('${workerId}', '${username}', '${dateStr}')" class="aspect-square p-1 rounded-xl border border-slate-100 flex flex-col justify-between items-center transition hover:border-violet-500 hover:bg-slate-50">
+                        <span class="text-xs font-bold text-slate-700">${d.getDate()}</span>
+                        <div id="badge-rop-${workerId}-${dateStr}" class="w-1.5 h-1.5 rounded-full bg-slate-200"></div>
+                    </button>
+                `;
+                db.ref(`rop_data/${workerId}/${dateStr}`).once('value', s => {
+                    const b = document.getElementById(`badge-rop-${workerId}-${dateStr}`);
+                    if(b && s.exists()) b.className = "w-1.5 h-1.5 rounded-full bg-violet-500";
+                });
+            });
+
+            html += `</div><div id="rop-day-inspector" class="mt-6"></div></div>`;
+            document.getElementById('rop-interactive-panel').innerHTML = html;
+        }
+
+        function handleROPDayClick(workerId, username, dateStr) {
+            const container = document.getElementById('rop-day-inspector');
+            container.innerHTML = `<div class="text-center py-4 text-xs"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Yuklanmoqda...</div>`;
+
+            db.ref(`rop_data/${workerId}/${dateStr}`).once('value', snapshot => {
+                let val = snapshot.val() || { total: 0, healthy: 0, brak: 0, nedozvon: 0, order_count: 0 };
+                let isReadOnly = currentUser.role === 'viewer';
+                
+                // Formulas integration ($inline$ LaTeX logical calculation simulation)
+                let c1 = val.total > 0 ? ((val.healthy / val.total) * 100).toFixed(1) : 0;
+                let c2 = val.total > 0 ? ((val.brak / val.total) * 100).toFixed(1) : 0;
+                let c3 = val.total > 0 ? ((val.nedozvon / val.total) * 100).toFixed(1) : 0;
+                let c4 = val.total > 0 ? ((val.order_count / val.total) * 100).toFixed(1) : 0;
+
+                container.innerHTML = `
+                    <div class="p-5 bg-slate-50 rounded-2xl border border-slate-200/80 animate__animated animate__fadeInUp space-y-4">
+                        <div class="flex justify-between items-center border-b pb-2">
+                            <span class="text-xs font-bold text-slate-700"><i class="fa-solid fa-clock text-violet-500 mr-1"></i> Sana: ${dateStr}</span>
+                            <span class="text-xs text-slate-500 font-mono">Xodim: ${username}</span>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                            <div class="col-span-2 sm:col-span-1">
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">1. Jami obrobotka lid</label>
+                                <input id="rop-total" type="number" oninput="recalcRopFormulas()" value="${val.total}" ${isReadOnly?'disabled':''} class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-sm font-bold text-slate-900 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">2. Sog'lom lid</label>
+                                <input id="rop-healthy" type="number" oninput="recalcRopFormulas()" value="${val.healthy}" ${isReadOnly?'disabled':''} class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-sm font-bold text-emerald-600 outline-none">
+                                <span class="text-[10px] text-slate-400 block mt-0.5">Konv: <b id="lbl-c1" class="text-slate-600">${c1}%</b></span>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">4. Brak</label>
+                                <input id="rop-brak" type="number" oninput="recalcRopFormulas()" value="${val.brak}" ${isReadOnly?'disabled':''} class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-sm font-bold text-rose-600 outline-none">
+                                <span class="text-[10px] text-slate-400 block mt-0.5">Konv: <b id="lbl-c2" class="text-slate-600">${c2}%</b></span>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">6. Nedozvon</label>
+                                <input id="rop-nedozvon" type="number" oninput="recalcRopFormulas()" value="${val.nedozvon}" ${isReadOnly?'disabled':''} class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-sm font-bold text-amber-600 outline-none">
+                                <span class="text-[10px] text-slate-400 block mt-0.5">Konv: <b id="lbl-c3" class="text-slate-600">${c3}%</b></span>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">8. Zakaz soni</label>
+                                <input id="rop-orders" type="number" oninput="recalcRopFormulas()" value="${val.order_count}" ${isReadOnly?'disabled':''} class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-sm font-bold text-indigo-600 outline-none">
+                                <span class="text-[10px] text-slate-400 block mt-0.5">Konv: <b id="lbl-c4" class="text-slate-600">${c4}%</b></span>
+                            </div>
+                        </div>
+                        ${!isReadOnly ? `
+                            <button onclick="saveROPDayData('${workerId}', '${dateStr}')" class="px-4 py-2 bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold rounded-lg shadow transition">Saqlash</button>
+                        `:''}
+                    </div>
+                `;
+            });
+        }
+
+        function recalcRopFormulas() {
+            let total = parseFloat(document.getElementById('rop-total').value || 0);
+            let h = parseFloat(document.getElementById('rop-healthy').value || 0);
+            let b = parseFloat(document.getElementById('rop-brak').value || 0);
+            let n = parseFloat(document.getElementById('rop-nedozvon').value || 0);
+            let o = parseFloat(document.getElementById('rop-orders').value || 0);
+
+            document.getElementById('lbl-c1').innerText = total > 0 ? ((h/total)*100).toFixed(1)+'%' : '0%';
+            document.getElementById('lbl-c2').innerText = total > 0 ? ((b/total)*100).toFixed(1)+'%' : '0%';
+            document.getElementById('lbl-c3').innerText = total > 0 ? ((n/total)*100).toFixed(1)+'%' : '0%';
+            document.getElementById('lbl-c4').innerText = total > 0 ? ((o/total)*100).toFixed(1)+'%' : '0%';
+        }
+
+        function saveROPDayData(workerId, dateStr) {
+            let data = {
+                total: parseInt(document.getElementById('rop-total').value || 0),
+                healthy: parseInt(document.getElementById('rop-healthy').value || 0),
+                brak: parseInt(document.getElementById('rop-brak').value || 0),
+                nedozvon: parseInt(document.getElementById('rop-nedozvon').value || 0),
+                order_count: parseInt(document.getElementById('rop-orders').value || 0)
+            };
+            db.ref(`rop_data/${workerId}/${dateStr}`).set(data, () => {
+                showToast("ROP ko'rsatkichlari saqlandi");
+                const b = document.getElementById(`badge-rop-${workerId}-${dateStr}`);
+                if(b) b.className = "w-1.5 h-1.5 rounded-full bg-violet-500";
+            });
+        }
+
+        function openROPAggregatesCalendar() {
+            let html = `
+                <div class="animate__animated animate__fadeIn w-full space-y-4">
+                    <h4 class="font-bold text-slate-900 text-base">ROP Diapazonli Jamlama (Itogi Kesimi)</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200/60">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Boshlanish sanasi</label>
+                            <input id="rop-range-start" type="date" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Tugash sanasi</label>
+                            <input id="rop-range-end" type="date" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm outline-none">
+                        </div>
+                        <button onclick="calculateROPRangeAggregate()" class="sm:col-span-2 py-2 bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs rounded-xl shadow transition">Natijalarni Jamlash</button>
+                    </div>
+                    <div id="rop-range-result" class="mt-4"></div>
+                </div>
+            `;
+            document.getElementById('rop-interactive-panel').innerHTML = html;
+        }
+
+        function calculateROPRangeAggregate() {
+            const start = document.getElementById('rop-range-start').value;
+            const end = document.getElementById('rop-range-end').value;
+            if(!start || !end) { alert("Sanalarni tanlang"); return; }
+
+            const resDiv = document.getElementById('rop-range-result');
+            resDiv.innerHTML = `<div class="text-center py-4"><i class="fa-solid fa-spinner fa-spin text-xl text-violet-500"></i></div>`;
+
+            db.ref('rop_data').once('value', snapshot => {
+                let t=0, h=0, b=0, n=0, o=0;
+                let raw = snapshot.val() || {};
+
+                let nodes = Object.keys(raw);
+                if(currentUser.role === 'worker') {
+                    getWorkers(wList => {
+                        let self = wList.find(x => x.username === currentUser.username);
+                        if(self) parse([self.id]);
+                    });
+                } else {
+                    parse(nodes);
+                }
+
+                function parse(targetNodes) {
+                    targetNodes.forEach(wId => {
+                        let dObj = raw[wId] || {};
+                        Object.keys(dObj).forEach(dStr => {
+                            if(dStr >= start && dStr <= end) {
+                                t += parseInt(dObj[dStr].total || 0);
+                                h += parseInt(dObj[dStr].healthy || 0);
+                                b += parseInt(dObj[dStr].brak || 0);
+                                n += parseInt(dObj[dStr].nedozvon || 0);
+                                o += parseInt(dObj[dStr].order_count || 0);
+                            }
+                        });
+                    });
+
+                    let c1 = t > 0 ? ((h / t) * 100).toFixed(1) : 0;
+                    let c2 = t > 0 ? ((b / t) * 100).toFixed(1) : 0;
+                    let c3 = t > 0 ? ((n / t) * 100).toFixed(1) : 0;
+                    let c4 = t > 0 ? ((o / t) * 100).toFixed(1) : 0;
+
+                    resDiv.innerHTML = `
+                        <div class="p-5 bg-slate-900 text-white rounded-2xl shadow-xl animate__animated animate__zoomIn space-y-4">
+                            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
+                                <div class="bg-white/5 p-2 rounded-xl border border-white/5"><p class="text-[10px] text-slate-400">Jami Obrobotka</p><p class="text-lg font-black">${t}</p></div>
+                                <div class="bg-white/5 p-2 rounded-xl border border-white/5"><p class="text-[10px] text-emerald-400">Sog'lom Lid</p><p class="text-lg font-black text-emerald-400">${h}</p><p class="text-[10px] text-slate-400">${c1}%</p></div>
+                                <div class="bg-white/5 p-2 rounded-xl border border-white/5"><p class="text-[10px] text-rose-400">Brak</p><p class="text-lg font-black text-rose-400">${b}</p><p class="text-[10px] text-slate-400">${c2}%</p></div>
+                                <div class="bg-white/5 p-2 rounded-xl border border-white/5"><p class="text-[10px] text-amber-400">Nedozvon</p><p class="text-lg font-black text-amber-400">${n}</p><p class="text-[10px] text-slate-400">${c3}%</p></div>
+                                <div class="bg-white/5 p-2 rounded-xl border border-white/5"><p class="text-[10px] text-indigo-400">Zakaz Soni</p><p class="text-lg font-black text-indigo-400">${o}</p><p class="text-[10px] text-slate-400">${c4}%</p></div>
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+        }
+
+        // ==========================================
+        // MODULE MODULE 4: DAVOMAT (ATTENDANCE) MODULE
+        // ==========================================
+        function renderDavomatView() {
+            getWorkers(workers => {
+                let html = ``;
+                if(currentUser.role === 'worker') {
+                    workers = workers.filter(w => w.username === currentUser.username);
+                }
+
+                html += `
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="bg-white p-5 border border-slate-100 rounded-2xl shadow-sm space-y-2">
+                            <h3 class="font-bold text-slate-800 text-base border-b pb-2 mb-3">Davomat Nazorati</h3>
+                            ${workers.map(w => `
+                                <button onclick="openDavomatCalendar('${w.id}', '${w.username}')" class="w-full text-left p-3 rounded-xl border border-slate-100 hover:border-emerald-500 hover:bg-emerald-50/10 flex items-center justify-between transition group">
+                                    <span class="text-sm font-semibold text-slate-700">${w.username}</span>
+                                    <i class="fa-solid fa-chevron-right text-xs text-slate-300"></i>
+                                </button>
+                            `).join('')}
+                        </div>
+                        <div id="davomat-interactive-panel" class="lg:col-span-2 min-h-[300px] bg-white border border-slate-100 rounded-2xl shadow-sm p-6 flex flex-col items-center justify-center text-slate-400">
+                            <i class="fa-solid fa-user-check text-4xl text-slate-200 mb-2"></i>
+                            <p class="text-sm font-medium">Davomatni belgilash yoki ko'rish uchun xodimni tanlang</p>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('workspace').innerHTML = html;
+            });
+        }
+
+        function openDavomatCalendar(workerId, username) {
+            let today = new Date();
+            let year = today.getFullYear(), month = today.getMonth();
+            let days = generateCalendarDays(year, month);
+            
+            let html = `
+                <div class="animate__animated animate__fadeIn w-full">
+                    <h4 class="font-bold text-slate-800 text-base border-b pb-3 mb-4">${username} <span class="text-xs text-slate-400 font-normal">Tizim Davomati</span></h4>
+                    <div class="grid grid-cols-7 gap-1.5">
+            `;
+
+            let pad = days[0].getDay() === 0 ? 6 : days[0].getDay() - 1;
+            for(let p=0; p<pad; p++) { html += `<div></div>`; }
+
+            days.forEach(d => {
+                let dateStr = formatDate(d);
+                html += `
+                    <button onclick="handleDavomatDayClick('${workerId}', '${username}', '${dateStr}')" class="aspect-square p-1 rounded-xl border border-slate-100 flex flex-col justify-between items-center transition hover:bg-slate-50">
+                        <span class="text-xs font-bold text-slate-700">${d.getDate()}</span>
+                        <div id="badge-davomat-${workerId}-${dateStr}" class="w-2 h-2 rounded-full bg-slate-200"></div>
+                    </button>
+                `;
+                db.ref(`davomat_data/${workerId}/${dateStr}`).once('value', s => {
+                    const b = document.getElementById(`badge-davomat-${workerId}-${dateStr}`);
+                    if(b && s.exists()) {
+                        b.className = s.val().status === 'keldi' ? "w-2 h-2 rounded-full bg-emerald-500" : "w-2 h-2 rounded-full bg-rose-500";
+                    }
+                });
+            });
+
+            html += `</div><div id="davomat-day-inspector" class="mt-6"></div></div>`;
+            document.getElementById('davomat-interactive-panel').innerHTML = html;
+        }
+
+        function handleDavomatDayClick(workerId, username, dateStr) {
+            const container = document.getElementById('davomat-day-inspector');
+            let isReadOnly = currentUser.role === 'viewer';
+
+            db.ref(`davomat_data/${workerId}/${dateStr}`).once('value', snapshot => {
+                let val = snapshot.val() || { status: 'kelmadi', time_in: '', time_out: '' };
+                
+                container.innerHTML = `
+                    <div class="p-4 bg-slate-50 rounded-xl border border-slate-200 animate__animated animate__fadeInUp space-y-4">
+                        <p class="text-xs font-bold text-slate-700">Sana: ${dateStr}</p>
+                        <div class="flex gap-4">
+                            <label class="flex items-center space-x-2 text-sm font-semibold text-slate-700">
+                                <input type="radio" name="dv-status" value="keldi" ${val.status==='keldi'?'checked':''} ${isReadOnly?'disabled':''} onchange="toggleDavomatTimeFields(this.value)">
+                                <span class="text-emerald-600">Keldi</span>
+                            </label>
+                            <label class="flex items-center space-x-2 text-sm font-semibold text-slate-700">
+                                <input type="radio" name="dv-status" value="kelmadi" ${val.status==='kelmadi'?'checked':''} ${isReadOnly?'disabled':''} onchange="toggleDavomatTimeFields(this.value)">
+                                <span class="text-rose-600">Kelmadi</span>
+                            </label>
+                        </div>
+                        <div id="davomat-time-container" class="${val.status==='kelmadi'?'hidden':''} grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Kelgan vaqti</label>
+                                <input id="dv-in" type="time" value="${val.time_in}" ${isReadOnly?'disabled':''} class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Ketgan vaqti</label>
+                                <input id="dv-out" type="time" value="${val.time_out}" ${isReadOnly?'disabled':''} class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm outline-none">
+                            </div>
+                        </div>
+                        ${!isReadOnly ? `
+                            <button onclick="saveDavomatDayData('${workerId}', '${dateStr}')" class="px-4 py-2 bg-slate-900 hover:bg-slate-950 text-white text-xs font-bold rounded-lg shadow transition">Saqlash</button>
+                        `:''}
+                    </div>
+                `;
+            });
+        }
+
+        function toggleDavomatTimeFields(status) {
+            const box = document.getElementById('davomat-time-container');
+            if(status === 'keldi') box.classList.remove('hidden'); else box.classList.add('hidden');
+        }
+
+        function saveDavomatDayData(workerId, dateStr) {
+            const status = document.querySelector('input[name="dv-status"]:checked').value;
+            let data = {
+                status: status,
+                time_in: status === 'keldi' ? document.getElementById('dv-in').value : '',
+                time_out: status === 'keldi' ? document.getElementById('dv-out').value : ''
+            };
+            db.ref(`davomat_data/${workerId}/${dateStr}`).set(data, () => {
+                showToast("Davomat saqlandi");
+                const b = document.getElementById(`badge-davomat-${workerId}-${dateStr}`);
+                if(b) b.className = status === 'keldi' ? "w-2 h-2 rounded-full bg-emerald-500" : "w-2 h-2 rounded-full bg-rose-500";
+            });
+        }
+
+        // ==========================================
+        // MODULE MODULE 5: TARGET BUDGET TRACKING
+        // ==========================================
+        function renderTargetView() {
+            getFilials(filials => {
+                let html = `
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="bg-white p-5 border border-slate-100 rounded-2xl shadow-sm space-y-3">
+                            <h3 class="font-bold text-slate-800 text-base border-b pb-2">Filiallar Ro'yxati</h3>
+                            <div class="space-y-1.5">
+                `;
+
+                filials.forEach(f => {
+                    html += `
+                        <button onclick="openTargetBranchCalendar('${f.id}', '${f.name}')" class="w-full text-left p-3 rounded-xl border border-slate-100 hover:border-blue-500 flex items-center justify-between transition font-medium text-slate-700 text-sm">
+                            <span><i class="fa-solid fa-location-dot text-rose-500 mr-2"></i> ${f.name}</span>
+                            <i class="fa-solid fa-chevron-right text-xs text-slate-300"></i>
+                        </button>
+                    `;
+                });
+
+                html += `
+                            </div>
+                            <button onclick="openTargetTotalRangeCalendar()" class="w-full p-3 bg-slate-900 hover:bg-slate-950 text-white font-bold text-xs rounded-xl transition flex items-center justify-between mt-4 shadow">
+                                <span><i class="fa-solid fa-chart-line mr-2 text-slate-400"></i> JAMI STATISTIKA DIAPAZON</span>
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </button>
+                        </div>
+                        <div id="target-interactive-panel" class="lg:col-span-2 min-h-[300px] bg-white border border-slate-100 rounded-2xl shadow-sm p-6 flex flex-col items-center justify-center text-slate-400">
+                            <i class="fa-solid fa-bullseye text-4xl text-slate-200 mb-2"></i>
+                            <p class="text-sm font-medium">Filial marketing xarajatlarini kiritish uchun ro'yxatdan tanlang</p>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('workspace').innerHTML = html;
+            });
+        }
+
+        function openTargetBranchCalendar(filialId, name) {
+            let today = new Date();
+            let year = today.getFullYear(), month = today.getMonth();
+            let days = generateCalendarDays(year, month);
+            
+            let html = `
+                <div class="animate__animated animate__fadeIn w-full">
+                    <h4 class="font-bold text-slate-800 text-base border-b pb-3 mb-4">${name} <span class="text-xs text-slate-400 font-normal">Target Xarajatlari</span></h4>
+                    <div class="grid grid-cols-7 gap-1.5">
+            `;
+
+            let pad = days[0].getDay() === 0 ? 6 : days[0].getDay() - 1;
+            for(let p=0; p<pad; p++) { html += `<div></div>`; }
+
+            days.forEach(d => {
+                let dateStr = formatDate(d);
+                html += `
+                    <button onclick="handleTargetDayClick('${filialId}', '${name}', '${dateStr}')" class="aspect-square p-1 rounded-xl border border-slate-100 flex flex-col justify-between items-center transition hover:bg-slate-50">
+                        <span class="text-xs font-bold text-slate-700">${d.getDate()}</span>
+                        <div id="badge-target-${filialId}-${dateStr}" class="w-1.5 h-1.5 rounded-full bg-slate-200"></div>
+                    </button>
+                `;
+                db.ref(`target_data/${filialId}/${dateStr}`).once('value', s => {
+                    const b = document.getElementById(`badge-target-${filialId}-${dateStr}`);
+                    if(b && s.exists()) b.className = "w-1.5 h-1.5 rounded-full bg-blue-500";
+                });
+            });
+
+            html += `</div><div id="target-day-inspector" class="mt-6"></div></div>`;
+            document.getElementById('target-interactive-panel').innerHTML = html;
+        }
+
+        function handleTargetDayClick(filialId, name, dateStr) {
+            const container = document.getElementById('target-day-inspector');
+            let isReadOnly = currentUser.role === 'viewer';
+
+            db.ref(`target_data/${filialId}/${dateStr}`).once('value', snapshot => {
+                let val = snapshot.val() || { expense: 0, leads: 0 };
+                container.innerHTML = `
+                    <div class="p-4 bg-slate-50 rounded-xl border border-slate-200 animate__animated animate__fadeInUp grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <p class="sm:col-span-2 text-xs font-bold text-slate-700">Filial: ${name} | Sana: ${dateStr}</p>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Qancha rasxod qilingan ($)</label>
+                            <input id="tg-expense" type="number" value="${val.expense}" ${isReadOnly?'disabled':''} class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm font-bold text-slate-950 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Qancha lid olib kelingan</label>
+                            <input id="tg-leads" type="number" value="${val.leads}" ${isReadOnly?'disabled':''} class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm font-bold text-slate-950 outline-none">
+                        </div>
+                        ${!isReadOnly ? `
+                            <button onclick="saveTargetBranchDayData('${filialId}', '${dateStr}')" class="sm:col-span-2 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow transition">Saqlash</button>
+                        `:''}
+                    </div>
+                `;
+            });
+        }
+
+        function saveTargetBranchDayData(filialId, dateStr) {
+            let data = {
+                expense: parseFloat(document.getElementById('tg-expense').value || 0),
+                leads: parseInt(document.getElementById('tg-leads').value || 0)
+            };
+            db.ref(`target_data/${filialId}/${dateStr}`).set(data, () => {
+                showToast("Target ma'lumotlari yuklandi");
+                const b = document.getElementById(`badge-target-${filialId}-${dateStr}`);
+                if(b) b.className = "w-1.5 h-1.5 rounded-full bg-blue-500";
+            });
+        }
+
+        function openTargetTotalRangeCalendar() {
+            let html = `
+                <div class="animate__animated animate__fadeIn w-full space-y-4">
+                    <h4 class="font-bold text-slate-900 text-base">Target Start-to-End Jamlama Paneli</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200/60">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Boshlanish</label>
+                            <input id="tg-range-start" type="date" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Tugash</label>
+                            <input id="tg-range-end" type="date" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm outline-none">
+                        </div>
+                        <button onclick="calculateTargetRangeAggregate()" class="sm:col-span-2 py-2 bg-slate-900 hover:bg-slate-950 text-white font-bold text-xs rounded-xl shadow transition">Diapazonni Jamlash</button>
+                    </div>
+                    <div id="target-range-result" class="mt-4"></div>
+                </div>
+            `;
+            document.getElementById('target-interactive-panel').innerHTML = html;
+        }
+
+        function calculateTargetRangeAggregate() {
+            const start = document.getElementById('tg-range-start').value;
+            const end = document.getElementById('tg-range-end').value;
+            if(!start || !end) return;
+
+            db.ref('target_data').once('value', snapshot => {
+                let exp = 0, lds = 0;
+                let raw = snapshot.val() || {};
+
+                Object.keys(raw).forEach(fId => {
+                    Object.keys(raw[fId]).forEach(dStr => {
+                        if(dStr >= start && dStr <= end) {
+                            exp += parseFloat(raw[fId][dStr].expense || 0);
+                            lds += parseInt(raw[fId][dStr].leads || 0);
+                        }
+                    });
+                });
+
+                document.getElementById('target-range-result').innerHTML = `
+                    <div class="p-5 bg-blue-600 text-white rounded-2xl shadow-xl animate__animated animate__zoomIn grid grid-cols-2 gap-4">
+                        <div><p class="text-[11px] text-blue-200 font-medium">Umumiy xarajat ($)</p><p class="text-2xl font-black mt-1">$${exp.toFixed(2)}</p></div>
+                        <div><p class="text-[11px] text-blue-200 font-medium">Umumiy olib kelingan lid</p><p class="text-2xl font-black mt-1">${lds}</p></div>
+                    </div>
+                `;
+            });
+        }
+
+        // ==========================================
+        // MODULE MODULE 6: MARKETING DEEP ANALYTICS
+        // ==========================================
+        function renderMarketingView() {
+            let today = new Date();
+            let year = today.getFullYear(), month = today.getMonth();
+            let days = generateCalendarDays(year, month);
+            
+            let html = `
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="bg-white p-5 border border-slate-100 rounded-2xl shadow-sm space-y-4">
+                        <h3 class="font-bold text-slate-800 text-base border-b pb-2">Kunlik Kalendar</h3>
+                        <div class="grid grid-cols-7 gap-1 text-center text-xs text-slate-400 font-semibold mb-1">
+                            <div>D</div><div>S</div><div>Ch</div><div>P</div><div>J</div><div>Sh</div><div>Y</div>
+                        </div>
+                        <div class="grid grid-cols-7 gap-1">
+            `;
+
+            let pad = days[0].getDay() === 0 ? 6 : days[0].getDay() - 1;
+            for(let p=0; p<pad; p++) { html += `<div></div>`; }
+
+            days.forEach(d => {
+                let dateStr = formatDate(d);
+                html += `
+                    <button onclick="openMarketingForm('${dateStr}')" class="aspect-square p-1 rounded-lg border border-slate-100 flex items-center justify-center font-bold text-xs text-slate-700 hover:bg-indigo-50/50 hover:border-indigo-500 transition">
+                        ${d.getDate()}
+                    </button>
+                `;
+            });
+
+            html += `
+                        </div>
+                    </div>
+                    <div id="marketing-interactive-panel" class="lg:col-span-2 bg-white border border-slate-100 rounded-2xl shadow-sm p-6 flex flex-col items-center justify-center text-slate-400">
+                        <i class="fa-solid fa-magnifying-glass-chart text-4xl text-slate-200 mb-2"></i>
+                        <p class="text-sm font-medium">Marketing chuqurlashtirilgan hisobotlarini kiritish va ko'rish uchun kalendardan kunni tanlang</p>
+                    </div>
+                </div>
+            `;
+            document.getElementById('workspace').innerHTML = html;
+        }
+
+        function openMarketingForm(dateStr) {
+            const container = document.getElementById('marketing-interactive-panel');
+            let isReadOnly = currentUser.role === 'viewer';
+
+            db.ref(`marketing_data/${dateStr}`).once('value', snapshot => {
+                let val = snapshot.val() || { expense: 0, leads: 0, processed: 0, healthy: 0, brak: 0, nedozvon: 0, orders: 0 };
+                
+                // Advanced Automatic Cost Calculations
+                let cpl = val.leads > 0 ? (val.expense / val.leads).toFixed(2) : 0;
+                let c1 = val.processed > 0 ? ((val.healthy / val.processed)*100).toFixed(1) : 0;
+                let healthy_cpl = val.healthy > 0 ? (val.expense / val.healthy).toFixed(2) : 0;
+                let c2 = val.processed > 0 ? ((val.brak / val.processed)*100).toFixed(1) : 0;
+                let c3 = val.processed > 0 ? ((val.nedozvon / val.processed)*100).toFixed(1) : 0;
+                let c4 = val.processed > 0 ? ((val.orders / val.processed)*100).toFixed(1) : 0;
+
+                container.innerHTML = `
+                    <div class="w-full text-slate-800 animate__animated animate__fadeIn space-y-4">
+                        <h4 class="font-bold text-slate-900 text-base border-b pb-2"><i class="fa-solid fa-calculator text-indigo-600 mr-1"></i> Sana Ko'rsatkichlari: ${dateStr}</h4>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">1. Rasxod $</label>
+                                <input id="mk-expense" type="number" oninput="recalcMarketingForm()" value="${val.expense}" ${isReadOnly?'disabled':''} class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">2. Lid soni</label>
+                                <input id="mk-leads" type="number" oninput="recalcMarketingForm()" value="${val.leads}" ${isReadOnly?'disabled':''} class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-500 mb-1">3. CPL Lid narxi $</label>
+                                <div id="lbl-mk-cpl" class="w-full px-2.5 py-1.5 bg-slate-100 border border-slate-200 rounded-lg text-sm font-bold text-slate-600 font-mono">$${cpl}</div>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">4. Jami obrobotka</label>
+                                <input id="mk-processed" type="number" oninput="recalcMarketingForm()" value="${val.processed}" ${isReadOnly?'disabled':''} class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">5. Aktiv sog'lom lid</label>
+                                <input id="mk-healthy" type="number" oninput="recalcMarketingForm()" value="${val.healthy}" ${isReadOnly?'disabled':''} class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-bold text-emerald-600">
+                                <span class="text-[10px] text-slate-400 block mt-0.5">Konv: <b id="lbl-mk-c1">${c1}%</b></span>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-500 mb-1">7. Sog'lom lid narxi $</label>
+                                <div id="lbl-mk-hcpl" class="w-full px-2.5 py-1.5 bg-slate-100 border border-slate-200 rounded-lg text-sm font-bold text-slate-600 font-mono">$${healthy_cpl}</div>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">8. Brak</label>
+                                <input id="mk-brak" type="number" oninput="recalcMarketingForm()" value="${val.brak}" ${isReadOnly?'disabled':''} class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-bold text-rose-600">
+                                <span class="text-[10px] text-slate-400 block mt-0.5">Konv: <b id="lbl-mk-c2">${c2}%</b></span>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">10. Nedozvon</label>
+                                <input id="mk-nedozvon" type="number" oninput="recalcMarketingForm()" value="${val.nedozvon}" ${isReadOnly?'disabled':''} class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-bold text-amber-600">
+                                <span class="text-[10px] text-slate-400 block mt-0.5">Konv: <b id="lbl-mk-c3">${c3}%</b></span>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">12. Zakaz soni</label>
+                                <input id="mk-orders" type="number" oninput="recalcMarketingForm()" value="${val.orders}" ${isReadOnly?'disabled':''} class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-bold text-indigo-600">
+                                <span class="text-[10px] text-slate-400 block mt-0.5">Konv: <b id="lbl-mk-c4">${c4}%</b></span>
+                            </div>
+                        </div>
+                        ${!isReadOnly ? `
+                            <button onclick="saveMarketingDayData('${dateStr}')" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow transition">Ma'lumotlarni Saqlash</button>
+                        `:''}
+                    </div>
+                `;
+            });
+        }
+
+        function recalcMarketingForm() {
+            let exp = parseFloat(document.getElementById('mk-expense').value || 0);
+            let leads = parseFloat(document.getElementById('mk-leads').value || 0);
+            let proc = parseFloat(document.getElementById('mk-processed').value || 0);
+            let h = parseFloat(document.getElementById('mk-healthy').value || 0);
+            let b = parseFloat(document.getElementById('mk-brak').value || 0);
+            let n = parseFloat(document.getElementById('mk-nedozvon').value || 0);
+            let o = parseFloat(document.getElementById('mk-orders').value || 0);
+
+            document.getElementById('lbl-mk-cpl').innerText = leads > 0 ? '$' + (exp/leads).toFixed(2) : '$0.00';
+            document.getElementById('lbl-mk-hcpl').innerText = h > 0 ? '$' + (exp/h).toFixed(2) : '$0.00';
+            
+            document.getElementById('lbl-mk-c1').innerText = proc > 0 ? ((h/proc)*100).toFixed(1)+'%' : '0%';
+            document.getElementById('lbl-mk-c2').innerText = proc > 0 ? ((b/proc)*100).toFixed(1)+'%' : '0%';
+            document.getElementById('lbl-mk-c3').innerText = proc > 0 ? ((n/proc)*100).toFixed(1)+'%' : '0%';
+            document.getElementById('lbl-mk-c4').innerText = proc > 0 ? ((o/proc)*100).toFixed(1)+'%' : '0%';
+        }
+
+        function saveMarketingDayData(dateStr) {
+            let data = {
+                expense: parseFloat(document.getElementById('mk-expense').value || 0),
+                leads: parseInt(document.getElementById('mk-leads').value || 0),
+                processed: parseInt(document.getElementById('mk-processed').value || 0),
+                healthy: parseInt(document.getElementById('mk-healthy').value || 0),
+                brak: parseInt(document.getElementById('mk-brak').value || 0),
+                nedozvon: parseInt(document.getElementById('mk-nedozvon').value || 0),
+                orders: parseInt(document.getElementById('mk-orders').value || 0)
+            };
+            db.ref(`marketing_data/${dateStr}`).set(data, () => showToast("Marketing tizimi yangilandi"));
+        }
+
+        // ==========================================
+        // MODULE MODULE 7: BACK-OFFICE ACCOUNTS CONTROL
+        // ==========================================
+        function renderAccountsView() {
+            let html = `
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="bg-white p-6 border border-slate-100 rounded-2xl shadow-sm space-y-4">
+                        <h4 class="font-bold text-slate-800 text-base"><i class="fa-solid fa-user-plus text-blue-500 mr-1"></i> Yangi profil yaratish</h4>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Foydalanuvchi nomi (Login)</label>
+                                <input id="acc-username" type="text" placeholder="Xodim nomi" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Parol</label>
+                                <input id="acc-password" type="text" placeholder="Kirish paroli" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Tizim roli</label>
+                                <select id="acc-role" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none">
+                                    <option value="worker">Worker (Ishchi)</option>
+                                    <option value="viewer">Viewer (Kuzatuvchi)</option>
+                                </select>
+                            </div>
+                            <button onclick="createNewAccount()" class="w-full py-2.5 bg-blue-600 text-white text-xs font-bold rounded-xl shadow transition">Profilni Saqlash</button>
+                        </div>
+
+                        <hr class="border-slate-100 my-4">
+                        
+                        <h4 class="font-bold text-slate-800 text-base"><i class="fa-solid fa-plus text-rose-500 mr-1"></i> Filial qo'shish</h4>
+                        <div class="flex gap-2">
+                            <input id="acc-filial-name" type="text" placeholder="Tashkent, Fergana..." class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none">
+                            <button onclick="createNewFilial()" class="px-4 py-2 bg-slate-900 text-white text-xs font-bold rounded-xl shadow transition">Qo'shish</button>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-6 border border-slate-100 rounded-2xl shadow-sm space-y-4">
+                        <h4 class="font-bold text-slate-800 text-base">Mavjud profillar va filiallar</h4>
+                        <div id="accounts-list-container" class="space-y-2 max-h-[400px] overflow-y-auto custom-scroll">
+                            </div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('workspace').innerHTML = html;
+            loadAccountsList();
+        }
+
+        function loadAccountsList() {
+            const container = document.getElementById('accounts-list-container');
+            db.ref('users').once('value', uSnap => {
+                db.ref('filials').once('value', fSnap => {
+                    let html = `<p class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Foydalanuvchilar</p>`;
+                    uSnap.forEach(c => {
+                        const u = c.val();
+                        html += `
+                            <div class="p-3 bg-slate-50 rounded-xl border border-slate-200/60 flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm font-bold text-slate-800">${u.username} <span class="text-[10px] px-1.5 py-0.5 bg-slate-200 rounded font-mono text-slate-600">${u.role}</span></p>
+                                    <p class="text-xs text-slate-400 font-mono">Parol: ${u.password}</p>
+                                </div>
+                                <button onclick="deleteAccount('${c.key}')" class="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition"><i class="fa-solid fa-trash-can text-xs"></i></button>
+                            </div>
+                        `;
+                    });
+
+                    html += `<p class="text-xs font-bold text-slate-400 uppercase tracking-wider mt-4 mb-1">Filiallar</p>`;
+                    fSnap.forEach(c => {
+                        html += `
+                            <div class="p-3 bg-slate-50 rounded-xl border border-slate-200/60 flex items-center justify-between">
+                                <span class="text-sm font-semibold text-slate-700"><i class="fa-solid fa-location-dot text-rose-500 mr-1"></i> ${c.val().name}</span>
+                                <button onclick="deleteFilial('${c.key}')" class="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition"><i class="fa-solid fa-trash-can text-xs"></i></button>
+                            </div>
+                        `;
+                    });
+
+                    container.innerHTML = html;
+                });
+            });
+        }
+
+        function createNewAccount() {
+            const u = document.getElementById('acc-username').value.trim();
+            const p = document.getElementById('acc-password').value.trim();
+            const r = document.getElementById('acc-role').value;
+
+            if(!u || !p) { alert("Ma'lumotlarni to'ldiring"); return; }
+            db.ref('users').push({ username: u, password: p, role: r }, () => {
+                showToast("Yangi foydalanuvchi hisobi yaratildi");
+                renderAccountsView();
+            });
+        }
+
+        function createNewFilial() {
+            const name = document.getElementById('acc-filial-name').value.trim();
+            if(!name) return;
+            db.ref('filials').push({ name: name }, () => {
+                showToast("Filial muvaffaqiyatli qo'shildi");
+                renderAccountsView();
+            });
+        }
+
+        function deleteAccount(id) {
+            if(confirm("Ushbu hisobni o'chirishni tasdiqlaysizmi?")) {
+                db.ref(`users/${id}`).remove(() => { showToast("Hisob o'chirildi", "error"); renderAccountsView(); });
+            }
+        }
+
+        function deleteFilial(id) {
+            if(confirm("Ushbu filialni o'chirishni tasdiqlaysizmi?")) {
+                db.ref(`filials/${id}`).remove(() => { showToast("Filial o'chirildi", "error"); renderAccountsView(); });
+            }
+        }
+    </script>
+</body>
+</html>
