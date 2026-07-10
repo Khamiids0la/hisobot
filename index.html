@@ -116,12 +116,12 @@
 
         // --- DYNAMIC MODULE DEFINTIONS ---
         const modules = {
-            crm: { title: "CRM Live", icon: "fa-solid fa-headset", desc: "Jonli voronkalar va lirlar statistikasi", minRole: "viewer" },
+            crm: { title: "CRM Live", icon: "fa-solid fa-headset", desc: "Jonli voronkalar va lidlar statistikasi", minRole: "viewer" },
             sarkor: { title: "Sarkor", icon: "fa-solid fa-user-tie", desc: "Ishchilar va bog'lanishlar tahlili", minRole: "viewer" },
             rop: { title: "ROP kunlik hisobot", icon: "fa-solid fa-chart-bar", desc: "Lidlar obrobotkasi va konversiya nazorati", minRole: "viewer" },
             davomat: { title: "Davomat", icon: "fa-solid fa-calendar-check", desc: "Ishchilar keldi-ketdi nazorati", minRole: "viewer" },
-            target: { title: "Target", icon: "fa-solid fa-bullseye", desc: "Filiallar kesimida reklama xarajatlari", minRole: "admin" }, // workers block
-            marketing: { title: "Marketing kunlik hisobot", icon: "fa-solid fa-magnifying-glass-chart", desc: "Umumiy marketing ko'rsatkichlari", minRole: "admin" }, // workers block
+            target: { title: "Target", icon: "fa-solid fa-bullseye", desc: "Filiallar kesimida reklama xarajatlari", minRole: "admin" }, 
+            marketing: { title: "Marketing kunlik hisobot", icon: "fa-solid fa-magnifying-glass-chart", desc: "Umumiy marketing ko'rsatkichlari", minRole: "admin" }, 
             accounts: { title: "Hisob yaratish", icon: "fa-solid fa-user-gear", desc: "Tizim foydalanuvchilari va filiallar", minRole: "admin_only" }
         };
 
@@ -136,7 +136,6 @@
                 currentUser = { username: 'khamiid', role: 'admin' };
                 initSession();
             } else {
-                // Check Firebase custom accounts
                 db.ref('users').once('value', snapshot => {
                     let found = false;
                     snapshot.forEach(child => {
@@ -160,7 +159,6 @@
             document.getElementById('avatar-letters').innerText = currentUser.username.substring(0,2).toUpperCase();
             document.getElementById('user-role-badge').innerText = currentUser.role.toUpperCase();
 
-            // Setup navigation sidebar based on permissions
             renderSidebar();
             navigate(activeSection);
         }
@@ -184,7 +182,6 @@
             return false;
         }
 
-        // --- TOAST NOTIFICATION ---
         function showToast(msg, type='success') {
             const container = document.getElementById('toast-container');
             const toast = document.createElement('div');
@@ -197,7 +194,6 @@
             }, 3000);
         }
 
-        // --- CORE NAVIGATION ---
         function renderSidebar() {
             const menu = document.getElementById('sidebar-menu');
             menu.innerHTML = '';
@@ -223,7 +219,6 @@
             document.getElementById('section-title').innerText = mod.title;
             document.getElementById('section-desc').innerText = mod.desc;
 
-            // Load specific view component
             const workspace = document.getElementById('workspace');
             workspace.innerHTML = `<div class="flex items-center justify-center p-20"><i class="fa-solid fa-spinner fa-spin text-3xl text-blue-600"></i></div>`;
             
@@ -238,7 +233,6 @@
             }
         }
 
-        // --- HELPER UTILS FOR DATA ENGINE ---
         function getWorkers(callback) {
             db.ref('users').once('value', snapshot => {
                 let list = [];
@@ -270,20 +264,21 @@
         }
 
         // ==========================================
-        // MODULE MODULE 1: CRM LIVE MODULE
+        // MODULE MODULE 1: CRM LIVE MODULE (FIXED)
         // ==========================================
         function renderCRMView() {
             db.ref('crm_settings').once('value', snapshot => {
-                let config = snapshot.val() || { pipeline: "Asosiy Voronka", stages: defaultVoronkas };
+                let config = snapshot.val();
                 
-                // Fetch dynamic operational counts 
+                if (!config || !config.stages) {
+                    config = { pipeline: "Asosiy Voronka", stages: [...defaultVoronkas] };
+                }
+                
                 db.ref('crm_live_data').once('value', dataSnap => {
                     let counts = dataSnap.val() || {};
                     let totalCount = 0;
-                    
                     let html = ``;
                     
-                    // Admin settings actions block
                     if(currentUser.role === 'admin') {
                         html += `
                             <div class="mb-6 p-4 bg-white border border-slate-100 rounded-2xl shadow-sm flex flex-wrap gap-3 items-center justify-between">
@@ -299,7 +294,6 @@
                         `;
                     }
 
-                    // Compute total volume
                     config.stages.forEach((s, idx) => { totalCount += parseInt(counts[idx] || 0); });
 
                     html += `
@@ -312,7 +306,6 @@
                                 <div class="text-4xl font-black bg-white/10 px-6 py-3 rounded-2xl border border-white/10 animate__animated animate__pulse animate__infinite">${totalCount} <span class="text-xs block text-center font-normal text-blue-200">Lidlar</span></div>
                             </div>
                         </div>
-                        
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     `;
 
@@ -350,7 +343,6 @@
             });
         }
 
-        // CRM State Mutation Handlers
         function saveCrmPipelineName() {
             const name = document.getElementById('crm-pipeline-name').value;
             db.ref('crm_settings/pipeline').set(name, () => { showToast("Voronka nomi o'zgartirildi"); navigate('crm'); });
@@ -359,7 +351,10 @@
             const name = prompt("Yangi voronka bosqichi nomini kiriting:");
             if(!name) return;
             db.ref('crm_settings').once('value', snap => {
-                let config = snap.val() || { pipeline: "Asosiy Voronka", stages: defaultVoronkas };
+                let config = snap.val();
+                if (!config || !config.stages) {
+                    config = { pipeline: "Asosiy Voronka", stages: [...defaultVoronkas] };
+                }
                 config.stages.push(name);
                 db.ref('crm_settings').set(config, () => { showToast("Yangi bosqich qo'shildi"); navigate('crm'); });
             });
@@ -373,12 +368,14 @@
             if(!confirm("Ushbu bosqichni o'chirishni tasdiqlaysizmi?")) return;
             db.ref('crm_settings').once('value', snap => {
                 let config = snap.val();
-                config.stages.splice(idx, 1);
-                db.ref('crm_settings').set(config, () => {
-                    db.ref(`crm_live_data/${idx}`).remove();
-                    showToast("Bosqich o'chirildi", "error");
-                    navigate('crm');
-                });
+                if(config && config.stages) {
+                    config.stages.splice(idx, 1);
+                    db.ref('crm_settings').set(config, () => {
+                        db.ref(`crm_live_data/${idx}`).remove();
+                        showToast("Bosqich o'chirildi", "error");
+                        navigate('crm');
+                    });
+                }
             });
         }
         function updateCrmData(idx, val) {
@@ -391,8 +388,6 @@
         function renderSarkorView() {
             getWorkers(workers => {
                 let html = ``;
-                
-                // If user is worker, filter down list exclusively to themselves
                 if(currentUser.role === 'worker') {
                     workers = workers.filter(w => w.username === currentUser.username);
                 }
@@ -423,7 +418,6 @@
                                 <i class="fa-solid fa-chevron-right text-xs text-slate-400"></i>
                             </button>
                         </div>
-
                         <div id="sarkor-interactive-panel" class="lg:col-span-2 min-h-[300px] bg-white border border-slate-100 rounded-2xl shadow-sm p-6 flex flex-col items-center justify-center text-slate-400">
                             <i class="fa-solid fa-calendar-days text-4xl text-slate-200 mb-2 animate__animated animate__bounce"></i>
                             <p class="text-sm font-medium">Kalendarni ochish uchun chapdan ishchini yoki jamini bosing</p>
@@ -454,7 +448,6 @@
                     <div class="grid grid-cols-7 gap-1.5">
             `;
 
-            // Offset alignment tracking
             let pad = days[0].getDay() === 0 ? 6 : days[0].getDay() - 1;
             for(let p=0; p<pad; p++) { html += `<div></div>`; }
 
@@ -467,7 +460,6 @@
                         <div id="badge-sarkor-${workerId}-${dateStr}" class="w-1.5 h-1.5 rounded-full bg-slate-200"></div>
                     </button>
                 `;
-                // Lazy indicator rendering
                 db.ref(`sarkor_data/${workerId}/${dateStr}`).once('value', s => {
                     const b = document.getElementById(`badge-sarkor-${workerId}-${dateStr}`);
                     if(b && s.exists()) b.className = "w-1.5 h-1.5 rounded-full bg-emerald-500 animate__animated animate__flash";
@@ -560,16 +552,13 @@
                 let totalAttempts = 0, totalSuccess = 0;
                 let rawData = snapshot.val() || {};
 
-                // Filter constraints based on user mapping rules
-                let targetNodes = Object.keys(rawData);
                 if(currentUser.role === 'worker') {
-                    // Workers only see themselves
                     getWorkers(wList => {
                         let self = wList.find(x => x.username === currentUser.username);
                         if(self) process([self.id]);
                     });
                 } else {
-                    process(targetNodes);
+                    process(Object.keys(rawData));
                 }
 
                 function process(nodes) {
@@ -585,7 +574,7 @@
 
                     resDiv.innerHTML = `
                         <div class="p-5 bg-gradient-to-br from-slate-900 to-indigo-950 text-white rounded-2xl shadow-xl animate__animated animate__zoomIn">
-                            <h5 class="text-xs uppercase tracking-widest text-indigo-300 font-bold mb-3">Diapazon natijalari</h5>
+                            <h5 class="text-xs uppercase tracking-widest text-indigo-300 font-bold mb-3">Diapazon Natijalari</h5>
                             <div class="grid grid-cols-2 gap-4">
                                 <div class="bg-white/5 p-3 rounded-xl border border-white/10">
                                     <p class="text-xs text-slate-400">Jami urinishlar</p>
@@ -691,7 +680,6 @@
                 let val = snapshot.val() || { total: 0, healthy: 0, brak: 0, nedozvon: 0, order_count: 0 };
                 let isReadOnly = currentUser.role === 'viewer';
                 
-                // Formulas integration ($inline$ LaTeX logical calculation simulation)
                 let c1 = val.total > 0 ? ((val.healthy / val.total) * 100).toFixed(1) : 0;
                 let c2 = val.total > 0 ? ((val.brak / val.total) * 100).toFixed(1) : 0;
                 let c3 = val.total > 0 ? ((val.nedozvon / val.total) * 100).toFixed(1) : 0;
@@ -798,14 +786,13 @@
                 let t=0, h=0, b=0, n=0, o=0;
                 let raw = snapshot.val() || {};
 
-                let nodes = Object.keys(raw);
                 if(currentUser.role === 'worker') {
                     getWorkers(wList => {
                         let self = wList.find(x => x.username === currentUser.username);
                         if(self) parse([self.id]);
                     });
                 } else {
-                    parse(nodes);
+                    parse(Object.keys(raw));
                 }
 
                 function parse(targetNodes) {
@@ -1154,7 +1141,7 @@
                     </div>
                     <div id="marketing-interactive-panel" class="lg:col-span-2 bg-white border border-slate-100 rounded-2xl shadow-sm p-6 flex flex-col items-center justify-center text-slate-400">
                         <i class="fa-solid fa-magnifying-glass-chart text-4xl text-slate-200 mb-2"></i>
-                        <p class="text-sm font-medium">Marketing chuqurlashtirilgan hisobotlarini kiritish va ko'rish uchun kalendardan kunni tanlang</p>
+                        <p class="text-sm font-medium">Marketing hisobotlarini kiritish va ko'rish uchun kalendardan kunni tanlang</p>
                     </div>
                 </div>
             `;
@@ -1168,7 +1155,6 @@
             db.ref(`marketing_data/${dateStr}`).once('value', snapshot => {
                 let val = snapshot.val() || { expense: 0, leads: 0, processed: 0, healthy: 0, brak: 0, nedozvon: 0, orders: 0 };
                 
-                // Advanced Automatic Cost Calculations
                 let cpl = val.leads > 0 ? (val.expense / val.leads).toFixed(2) : 0;
                 let c1 = val.processed > 0 ? ((val.healthy / val.processed)*100).toFixed(1) : 0;
                 let healthy_cpl = val.healthy > 0 ? (val.expense / val.healthy).toFixed(2) : 0;
@@ -1286,20 +1272,16 @@
                             </div>
                             <button onclick="createNewAccount()" class="w-full py-2.5 bg-blue-600 text-white text-xs font-bold rounded-xl shadow transition">Profilni Saqlash</button>
                         </div>
-
                         <hr class="border-slate-100 my-4">
-                        
                         <h4 class="font-bold text-slate-800 text-base"><i class="fa-solid fa-plus text-rose-500 mr-1"></i> Filial qo'shish</h4>
                         <div class="flex gap-2">
                             <input id="acc-filial-name" type="text" placeholder="Tashkent, Fergana..." class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none">
                             <button onclick="createNewFilial()" class="px-4 py-2 bg-slate-900 text-white text-xs font-bold rounded-xl shadow transition">Qo'shish</button>
                         </div>
                     </div>
-
                     <div class="bg-white p-6 border border-slate-100 rounded-2xl shadow-sm space-y-4">
                         <h4 class="font-bold text-slate-800 text-base">Mavjud profillar va filiallar</h4>
-                        <div id="accounts-list-container" class="space-y-2 max-h-[400px] overflow-y-auto custom-scroll">
-                            </div>
+                        <div id="accounts-list-container" class="space-y-2 max-h-[400px] overflow-y-auto custom-scroll"></div>
                     </div>
                 </div>
             `;
@@ -1334,7 +1316,6 @@
                             </div>
                         `;
                     });
-
                     container.innerHTML = html;
                 });
             });
